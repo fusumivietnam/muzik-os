@@ -143,7 +143,7 @@ class CatalogMutationService
         ]);
     }
 
-    /** @param array<string, mixed> $input */
+    /** @param  array<string, mixed>  $input */
     public function create(User $user, string $type, array $input, string $reason): Artist|Release|Recording
     {
         return CatalogTransaction::run(function () use ($user, $type, $input, $reason) {
@@ -188,7 +188,7 @@ class CatalogMutationService
         });
     }
 
-    /** @param array<string, mixed> $input */
+    /** @param  array<string, mixed>  $input */
     public function update(User $user, Artist|Release|Recording $entity, int $expected, array $input, string $reason): void
     {
         $this->mutate($user, $entity, $expected, 'update', $reason, function ($fresh) use ($input) {
@@ -199,7 +199,7 @@ class CatalogMutationService
     public function addAlias(User $user, Artist $artist, int $expected, string $name, string $reason): ArtistAlias
     {
         return $this->mutate($user, $artist, $expected, 'alias_add', $reason, function ($fresh) use ($name) {
-            if (! $fresh instanceof Artist) {
+            if (! ($fresh instanceof Artist)) {
                 throw ValidationException::withMessages(['artist' => 'Artist required.']);
             }
             $this->rule(trim($name) !== '' && mb_strlen($name) <= 255, 'name', 'Invalid alias.');
@@ -220,7 +220,7 @@ class CatalogMutationService
         });
     }
 
-    /** @param list<array{id: int, position: int}> $rows */
+    /** @param  list<array{id: int, position: int}>  $rows */
     public function reorderBilling(User $user, Release|Recording $entity, int $expected, array $rows, string $reason): void
     {
         $this->mutate($user, $entity, $expected, 'billing_reorder', $reason, function ($fresh) use ($rows) {
@@ -246,8 +246,8 @@ class CatalogMutationService
     }
 
     /**
-     * @param list<int> $ids
-     * @param list<array{id: int, position: int, medium_no?: int}> $rows
+     * @param  list<int>  $ids
+     * @param  list<array{id: int, position: int, medium_no?: int}>  $rows
      */
     private function completeOrder(array $ids, array $rows): void
     {
@@ -263,7 +263,7 @@ class CatalogMutationService
     public function saveTrack(User $user, Release $release, int $expected, ?int $trackId, int $recordingId, int $medium, int $position, ?string $title, string $reason): Track
     {
         return $this->mutate($user, $release, $expected, $trackId === null ? 'track_add' : 'track_update', $reason, function ($fresh) use ($trackId, $recordingId, $medium, $position, $title) {
-            if (! $fresh instanceof Release) {
+            if (! ($fresh instanceof Release)) {
                 throw ValidationException::withMessages(['release' => 'Release required.']);
             }
             $this->rule($medium > 0 && $medium <= 2147483647 && $position > 0 && $position <= 2147483647, 'position', 'Invalid placement.');
@@ -280,11 +280,11 @@ class CatalogMutationService
         });
     }
 
-    /** @param list<array{id: int, position: int, medium_no: int}> $rows */
+    /** @param  list<array{id: int, position: int, medium_no: int}>  $rows */
     public function reorderTracks(User $user, Release $release, int $expected, array $rows, string $reason): void
     {
         $this->mutate($user, $release, $expected, 'track_reorder', $reason, function ($fresh) use ($rows) {
-            if (! $fresh instanceof Release) {
+            if (! ($fresh instanceof Release)) {
                 throw ValidationException::withMessages(['release' => 'Release required.']);
             }
             $tracks = $fresh->tracks()->get();
@@ -339,7 +339,7 @@ class CatalogMutationService
         });
     }
 
-    /** @param array<string, mixed> $values */
+    /** @param  array<string, mixed>  $values */
     public function addRelationshipClaim(User $user, Artist|Release|Recording $entity, int $expected, array $values, string $reason): RelationshipClaim
     {
         return $this->mutate($user, $entity, $expected, 'claim_add', $reason, function ($fresh) use ($values) {
