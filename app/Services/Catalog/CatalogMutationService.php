@@ -246,7 +246,7 @@ class CatalogMutationService
     }
 
     /**
-     * @param  list<int>  $ids
+     * @param  array<int, int>  $ids
      * @param  list<array{id: int, position: int, medium_no?: int}>  $rows
      */
     private function completeOrder(array $ids, array $rows): void
