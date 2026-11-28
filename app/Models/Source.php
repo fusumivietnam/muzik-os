@@ -2,12 +2,12 @@
 
 namespace App\Models;
 
+use Carbon\CarbonInterface;
 use Database\Factories\SourceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -43,7 +43,7 @@ class Source extends Model
         return $this->hasMany(SourceRight::class);
     }
 
-    public function hasUnambiguousRecordedAllowance(string $scope, Carbon $at): bool
+    public function hasUnambiguousRecordedAllowance(string $scope, CarbonInterface $at): bool
     {
         $decisions = $this->rights()
             ->where('use_scope', $scope)
