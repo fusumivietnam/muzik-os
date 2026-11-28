@@ -101,17 +101,17 @@ return new class extends Migration
                     WHEN field = 'release_date' THEN
                         CASE
                             WHEN jsonb_typeof(asserted_value) <> 'object' THEN FALSE
-                            WHEN NOT (asserted_value ? 'year') THEN FALSE
+                            WHEN NOT (jsonb_exists(asserted_value, 'year')) THEN FALSE
                             WHEN (asserted_value - ARRAY['year', 'month', 'day']) <> '{}'::jsonb THEN FALSE
                             WHEN jsonb_typeof(asserted_value->'year') <> 'number' OR (asserted_value->>'year') !~ '^[0-9]{1,4}$' THEN FALSE
                             WHEN (asserted_value->>'year')::integer NOT BETWEEN 1 AND 9999 THEN FALSE
-                            WHEN asserted_value ? 'month' AND (
+                            WHEN jsonb_exists(asserted_value, 'month') AND (
                                 jsonb_typeof(asserted_value->'month') <> 'number'
                                 OR (asserted_value->>'month') !~ '^[0-9]{1,2}$'
                             ) THEN FALSE
-                            WHEN asserted_value ? 'month' AND (asserted_value->>'month')::integer NOT BETWEEN 1 AND 12 THEN FALSE
-                            WHEN NOT (asserted_value ? 'day') THEN TRUE
-                            WHEN NOT (asserted_value ? 'month') THEN FALSE
+                            WHEN jsonb_exists(asserted_value, 'month') AND (asserted_value->>'month')::integer NOT BETWEEN 1 AND 12 THEN FALSE
+                            WHEN NOT (jsonb_exists(asserted_value, 'day')) THEN TRUE
+                            WHEN NOT (jsonb_exists(asserted_value, 'month')) THEN FALSE
                             WHEN jsonb_typeof(asserted_value->'day') <> 'number' OR (asserted_value->>'day') !~ '^[0-9]{1,2}$' THEN FALSE
                             ELSE (asserted_value->>'day')::integer BETWEEN 1 AND EXTRACT(DAY FROM (
                                 make_date((asserted_value->>'year')::integer, (asserted_value->>'month')::integer, 1)
