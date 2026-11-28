@@ -20,3 +20,7 @@ Contract for requirements review. **Approved product constraints** below restate
 R1 must settle identity and version rules, edition hierarchy, artist membership/roles, citation and rights policy, lifecycle and authorization matrix, date precision, identifiers and search ranking. Do not turn candidate rules into migrations until approval. No automated merge/deletion, provider API, analytics or embed authorization.
 
 Each feature issue links applicable MUS and BR IDs, specifies positive/negative acceptance and evidence, and marks unresolved decisions. See [synthetic scenarios](./synthetic-scenarios.md).
+
+## R1 proposal
+
+See [Core Catalog schema proposal](./core-catalog-schema.md) for candidate refinements of BR-01 and BR-08, including ordered artist attribution, track placement, partial dates and constraints. These are not approved migrations.

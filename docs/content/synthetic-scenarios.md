@@ -43,3 +43,7 @@ Include a long Vietnamese name, empty catalog and invalid/foreign reference in t
 | AT-10 | All | 1440/390/320px, light/dark/system, keyboard, long labels, errors/empty, validation and authorization. |
 
 Convert applicable scenarios to actual tests in the approved feature issue after R0; use exact-SHA CI results. No scenario is marked passed by this document.
+
+## R1 Core Catalog candidate extensions
+
+Use existing A1–A4, R1/R2 and T1/T2. R1 medium 1 positions 1/2 reference T1/T2; medium 2 position 1 references T1 again. R2 medium 1 position 1 references T1. A1/A2 billed on R1 in order 1/2; A1 billed on T1; A2 on T2. Give A4 the same synthetic alias as A1; retain separate IDs. Test a duplicate placement, duplicate billed artist/order, missing reference, unknown duration/date, year-only and month-precision dates, invalid February date, and rollback on invalid reorder. Test-only fixtures, no external calls or public exposure. See CAT-01–06 in [schema proposal](./core-catalog-schema.md); not executed.

@@ -67,3 +67,7 @@ Existing MUS-01–10 remain the MVP contract, including selected-recording Liste
 | MUS-15 | Music Timeline | Future direction, derived only from sourced dated events with date precision; not MVP expansion. |
 
 Complete Credits maps to MUS-04, Universal Listening Links to MUS-06, Trust Center and Data Quality to MUS-05/10. No new providers, integrations, dedicated trust module or automated duplicate merge authorized. See [business rules](./business-rules.md), [data dictionary](./data-dictionary.md) and [synthetic acceptance scenarios](./synthetic-scenarios.md). Product success hypotheses: search task success, claim evidence coverage, valid official link coverage and correction turnaround; define denominators and privacy before instrumentation. No analytics service approved.
+
+## R1 review
+
+[Core Catalog schema proposal](./core-catalog-schema.md) narrows MUS-01–03 to the first relational slice. No application implementation or publication authorized by the proposal.
