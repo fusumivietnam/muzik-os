@@ -1,0 +1,221 @@
+<?php
+
+namespace Tests\Feature\Catalog;
+
+use App\Models\Artist;
+use App\Models\CatalogMutationEvent;
+use App\Models\CatalogRevision;
+use App\Models\Recording;
+use App\Models\RelationshipClaim;
+use App\Models\Release;
+use App\Models\Source;
+use App\Models\User;
+use App\Services\Catalog\CatalogConflict;
+use App\Services\Catalog\CatalogMutationService;
+use App\Services\Catalog\PublicationService;
+use Closure;
+use DomainException;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Tests\TestCase;
+
+class CatalogAdministrationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function mutations(): CatalogMutationService
+    {
+        return app(CatalogMutationService::class);
+    }
+
+    private function publication(): PublicationService
+    {
+        return app(PublicationService::class);
+    }
+
+    private function actor(string $role = 'owner'): User
+    {
+        return User::factory()->create(['catalog_role' => $role]);
+    }
+
+    private function blocked(Closure $operation, string $exception): void
+    {
+        try {
+            DB::transaction($operation);
+            $this->fail('Expected rejection.');
+        } catch (\Throwable $error) {
+            $this->assertInstanceOf($exception, $error);
+        }
+    }
+
+    private function source(User $owner): Source
+    {
+        $source = Source::factory()->create();
+        foreach (['reference_metadata', 'factual_extraction'] as $scope) {
+            $this->publication()->recordRights($owner, $source, $scope, 'allowed', 'Synthetic test decision', 'Test only');
+        }
+
+        return $source;
+    }
+
+    private function nameVerification(User $owner, Artist|Release|Recording $entity, Source $source, string $value): int
+    {
+        $m = $this->mutations();
+        $claim = $m->addMetadataClaim($owner, $entity, $m->sequence($entity), $entity instanceof Artist ? 'display_name' : 'title', $value, 'Synthetic assertion');
+        $m->addEvidence($owner, $entity, $m->sequence($entity), $claim, $source, 'Synthetic entry', 'supports', 'Synthetic evidence');
+
+        return $this->publication()->verify($owner, $claim, 'accepted', 'Synthetic review')->id;
+    }
+
+    private function relationshipVerification(User $owner, Artist|Release|Recording $entity, Source $source, RelationshipClaim $claim): int
+    {
+        $m = $this->mutations();
+        $m->addEvidence($owner, $entity, $m->sequence($entity), $claim, $source, 'Synthetic relationship', 'supports', 'Synthetic evidence');
+
+        return $this->publication()->verify($owner, $claim, 'accepted', 'Synthetic review')->id;
+    }
+
+    private function publish(User $owner, CatalogRevision $revision, ?int $active = null): void
+    {
+        $p = $this->publication();
+        $p->transition($owner, $revision, 'submitted', 'Synthetic submit', 0);
+        $p->transition($owner, $revision, 'accepted', 'Synthetic acceptance', 1);
+        $p->transition($owner, $revision, 'published', 'Synthetic publish', 2, $active);
+    }
+
+    public function test_adm_01_mutations_require_fresh_authorized_actor(): void
+    {
+        $m = $this->mutations();
+        $ordinary = User::factory()->create();
+        $unverified = User::factory()->unverified()->create(['catalog_role' => 'owner']);
+        foreach ([$ordinary, $unverified, $this->actor('reviewer'), $this->actor('publisher')] as $actor) {
+            $this->blocked(fn () => $m->create($actor, 'artists', ['display_name' => 'Synthetic artist'], 'Test'), AuthorizationException::class);
+        }
+        $editor = $this->actor('editor');
+        $artist = $m->create($editor, 'artists', ['display_name' => 'Synthetic artist'], 'Test');
+        $this->assertInstanceOf(Artist::class, $artist);
+        $editor->forceFill(['catalog_role' => null])->save();
+        $this->blocked(fn () => $m->update($editor, $artist, 1, ['display_name' => 'Changed'], 'Test'), AuthorizationException::class);
+        $this->assertSame(1, $m->sequence($artist));
+    }
+
+    public function test_adm_02_audited_metadata_mutations_preserve_identity(): void
+    {
+        $m = $this->mutations();
+        $owner = $this->actor();
+        $a = $m->create($owner, 'artists', ['display_name' => 'Synthetic same name'], 'Create one');
+        $b = $m->create($owner, 'artists', ['display_name' => 'Synthetic same name'], 'Create two');
+        $this->assertNotSame($a->id, $b->id);
+        $this->assertSame(0, $a->metadataClaims()->count());
+        $m->update($owner, $a, 1, ['display_name' => 'Synthetic revised'], 'Correct spelling');
+        $event = CatalogMutationEvent::query()->where('artist_id', $a->id)->where('sequence', 2)->firstOrFail();
+        $this->assertSame($owner->id, $event->actor_id);
+        $this->assertSame('Correct spelling', $event->reason);
+        $this->assertSame('Synthetic same name', $event->before_snapshot['metadata']['display_name']);
+        $this->assertSame('Synthetic revised', $event->after_snapshot['metadata']['display_name']);
+        $this->blocked(fn () => $event->update(['reason' => 'Tamper']), QueryException::class);
+        $this->blocked(fn () => $m->update($owner, $a, 1, ['display_name' => 'Stale'], 'Test'), CatalogConflict::class);
+        $this->blocked(fn () => $m->update($owner, $a, 2, ['catalog_role' => 'owner'], 'Test'), ValidationException::class);
+        $release = $m->create($owner, 'releases', ['title' => 'Synthetic release', 'release_year' => 2024], 'Test');
+        $this->assertInstanceOf(Release::class, $release);
+        $this->assertNull($release->release_day);
+        $this->blocked(fn () => $m->update($owner, $release, 1, ['release_month' => 2, 'release_day' => 30], 'Test'), ValidationException::class);
+        $this->assertSame(1, $m->sequence($release));
+    }
+
+    public function test_adm_03_ordered_relationships_are_atomic_and_stale_safe(): void
+    {
+        $m = $this->mutations();
+        $owner = $this->actor();
+        $a = Artist::factory()->create();
+        $b = Artist::factory()->create();
+        $r = Release::factory()->create();
+        $recording = Recording::factory()->create();
+        $alias = $m->addAlias($owner, $a, 0, 'Án Linh — Synthetic', 'Test');
+        $this->assertSame('Án Linh — Synthetic', $alias->name);
+        $m->addBilling($owner, $r, 0, $a->id, 1, 'Test');
+        $m->addBilling($owner, $r, 1, $b->id, 4, 'Test');
+        $m->reorderBilling($owner, $r, 2, [['id' => $a->id, 'position' => 4], ['id' => $b->id, 'position' => 1]], 'Test');
+        $this->assertSame([$b->id, $a->id], $r->artists()->pluck('artists.id')->all());
+        $first = $m->saveTrack($owner, $r, 3, null, $recording->id, 1, 1, null, 'Test');
+        $second = $m->saveTrack($owner, $r, 4, null, $recording->id, 1, 3, null, 'Test');
+        $m->reorderTracks($owner, $r, 5, [['id' => $first->id, 'medium_no' => 1, 'position' => 3], ['id' => $second->id, 'medium_no' => 1, 'position' => 1]], 'Test');
+        $this->assertSame([$second->id, $first->id], $r->tracks()->pluck('id')->all());
+        $this->blocked(fn () => $m->reorderTracks($owner, $r, 6, [['id' => $first->id, 'medium_no' => 1, 'position' => 1]], 'Incomplete'), ValidationException::class);
+        $this->blocked(fn () => $m->reorderTracks($owner, $r, 6, [['id' => $first->id, 'medium_no' => 1, 'position' => 1], ['id' => $second->id, 'medium_no' => 1, 'position' => 1]], 'Duplicate'), ValidationException::class);
+        $this->assertSame(6, $m->sequence($r));
+        $this->assertSame(3, $first->fresh()->position);
+        $this->assertSame(1, $second->fresh()->position);
+    }
+
+    public function test_adm_04_relationship_assertion_shape_and_evidence_target(): void
+    {
+        $m = $this->mutations();
+        $owner = $this->actor();
+        $a = Artist::factory()->create();
+        $other = Artist::factory()->create();
+        $source = $this->source($owner);
+        $alias = $m->addAlias($owner, $a, 0, 'Synthetic alias', 'Test');
+        $values = ['kind' => 'alias', 'artist_alias_id' => $alias->id, 'asserted_alias' => 'Synthetic alias'];
+        $claim = $m->addRelationshipClaim($owner, $a, 1, $values, 'Test');
+        $conflict = $m->addRelationshipClaim($owner, $a, 2, array_replace($values, ['asserted_alias' => 'Synthetic conflicting spelling']), 'Test');
+        $this->assertNotSame($claim->id, $conflict->id);
+        $this->blocked(fn () => RelationshipClaim::query()->create($values), QueryException::class);
+        $this->blocked(fn () => RelationshipClaim::query()->create(array_replace($values, ['asserted_alias' => null])), QueryException::class);
+        $this->blocked(fn () => $claim->update(['asserted_alias' => 'Tamper']), QueryException::class);
+        $this->blocked(fn () => $m->addEvidence($owner, $other, 0, $claim, $source, 'Test', 'supports', 'Test'), ValidationException::class);
+        $m->addEvidence($owner, $a, 3, $claim, $source, 'Test', 'supports', 'Test');
+        $this->assertSame('supported', $claim->evidenceSummary());
+        $this->assertSame('unverified', $conflict->evidenceSummary());
+        $this->assertSame(0, $claim->verifications()->count());
+    }
+
+    public function test_adm_05_and_06_v2_publication_isolated_from_working_order_and_dependencies(): void
+    {
+        $m = $this->mutations();
+        $p = $this->publication();
+        $owner = $this->actor();
+        $source = $this->source($owner);
+        $artist = Artist::factory()->create();
+        $recording = Recording::factory()->create();
+        $release = Release::factory()->create();
+        $name = $this->nameVerification($owner, $artist, $source, 'Synthetic artist');
+        $v1 = $p->createDraft($owner, $artist, [$name]);
+        $this->publish($owner, $v1);
+        $this->assertSame(1, $p->eligibleProjection($artist)['schema']);
+        $alias = $m->addAlias($owner, $artist, $m->sequence($artist), 'Synthetic alias', 'Test');
+        $claim = $m->addRelationshipClaim($owner, $artist, $m->sequence($artist), ['kind' => 'alias', 'artist_alias_id' => $alias->id, 'asserted_alias' => $alias->name], 'Test');
+        $aliasVerification = $this->relationshipVerification($owner, $artist, $source, $claim);
+        $v2 = $p->createDraft($owner, $artist, [$name, $aliasVerification], 2);
+        $this->publish($owner, $v2, $v1->id);
+        $this->assertSame('Synthetic alias', $p->eligibleProjection($artist)['aliases'][0]['name']);
+        $this->assertSame(1, $v1->fresh()->payload['schema']);
+        $recordingName = $this->nameVerification($owner, $recording, $source, 'Synthetic recording');
+        $this->blocked(fn () => $p->createDraft($owner, $recording, [$recordingName], 2), DomainException::class);
+        $m->addBilling($owner, $recording, $m->sequence($recording), $artist->id, 1, 'Test');
+        $billing = $m->addRelationshipClaim($owner, $recording, $m->sequence($recording), ['kind' => 'recording_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1], 'Test');
+        $recordingRevision = $p->createDraft($owner, $recording, [$recordingName, $this->relationshipVerification($owner, $recording, $source, $billing)], 2);
+        $this->publish($owner, $recordingRevision);
+        $releaseName = $this->nameVerification($owner, $release, $source, 'Synthetic release');
+        $m->addBilling($owner, $release, $m->sequence($release), $artist->id, 1, 'Test');
+        $releaseBilling = $m->addRelationshipClaim($owner, $release, $m->sequence($release), ['kind' => 'release_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1], 'Test');
+        $billingId = $this->relationshipVerification($owner, $release, $source, $releaseBilling);
+        $this->blocked(fn () => $p->createDraft($owner, $release, [$releaseName, $billingId], 2), DomainException::class);
+        $track = $m->saveTrack($owner, $release, $m->sequence($release), null, $recording->id, 1, 1, null, 'Test');
+        $placement = $m->addRelationshipClaim($owner, $release, $m->sequence($release), ['kind' => 'track_placement', 'track_id' => $track->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => 1], 'Test');
+        $placementId = $this->relationshipVerification($owner, $release, $source, $placement);
+        $releaseRevision = $p->createDraft($owner, $release, [$releaseName, $billingId, $placementId], 2);
+        $this->publish($owner, $releaseRevision);
+        $original = $p->eligibleProjection($release);
+        $this->assertSame($recording->id, $original['tracks'][0]['recording_id']);
+        $m->reorderTracks($owner, $release, $m->sequence($release), [['id' => $track->id, 'medium_no' => 1, 'position' => 5]], 'Working reorder');
+        $this->assertSame($original, $p->eligibleProjection($release));
+        $p->transition($owner, $recordingRevision, 'withdrawn', 'Synthetic withdrawal', 3);
+        $this->assertNull($p->eligibleProjection($release));
+        $m->addEvidence($owner, $artist, $m->sequence($artist), $claim, $source, 'Synthetic dispute', 'disputes', 'Test');
+        $this->assertNull($p->eligibleProjection($artist));
+    }
+}

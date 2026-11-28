@@ -328,11 +328,11 @@ class PublicationService
             } else {
                 $this->requireRule($billing !== [], 'Verified billing required.');
                 usort($billing, fn (array $a, array $b) => $a['position'] <=> $b['position']);
-                $payload['billing'] = array_values($billing);
+                $payload['billing'] = $billing;
                 if ($entity instanceof Release) {
                     $this->requireRule($tracks !== [], 'Verified tracklist required.');
                     usort($tracks, fn (array $a, array $b) => [$a['medium_no'], $a['position']] <=> [$b['medium_no'], $b['position']]);
-                    $payload['tracks'] = array_values($tracks);
+                    $payload['tracks'] = $tracks;
                 }
             }
         }

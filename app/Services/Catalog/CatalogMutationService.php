@@ -231,7 +231,7 @@ class CatalogMutationService
             $key = $fresh instanceof Release ? 'release_id' : 'recording_id';
             $current = DB::table($table)->where($key, $fresh->id)->get(['artist_id', 'position']);
             $ids = $current->pluck('artist_id')->map(fn ($id) => (int) $id)->all();
-            $this->completeOrder($ids, $rows);
+            $this->completeOrder(array_values($ids), $rows);
             $positions = array_column($rows, 'position');
             $this->rule(count(array_unique($positions)) === count($positions), 'rows', 'Duplicate billing position.');
             $offset = max(0, ...$positions, ...$current->pluck('position')->all());
@@ -288,7 +288,7 @@ class CatalogMutationService
                 throw ValidationException::withMessages(['release' => 'Release required.']);
             }
             $tracks = $fresh->tracks()->get();
-            $this->completeOrder($tracks->pluck('id')->all(), $rows);
+            $this->completeOrder($tracks->map(fn (Track $track) => $track->id)->values()->all(), $rows);
             $slots = [];
             foreach ($rows as $row) {
                 $this->rule($row['medium_no'] > 0 && $row['medium_no'] <= 2147483647, 'rows', 'Invalid medium.');
