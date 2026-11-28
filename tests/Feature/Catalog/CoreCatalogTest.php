@@ -137,9 +137,9 @@ class CoreCatalogTest extends TestCase
         $this->get('/artists')->assertNotFound();
         $this->get('/releases')->assertNotFound();
         $this->get('/recordings')->assertNotFound();
-        $this->assertRejected(fn () => $artist->delete(), '23503');
-        $this->assertRejected(fn () => $release->delete(), '23503');
-        $this->assertRejected(fn () => $recording->delete(), '23503');
+        $this->assertRejected(fn () => $artist->delete(), '23001');
+        $this->assertRejected(fn () => $release->delete(), '23001');
+        $this->assertRejected(fn () => $recording->delete(), '23001');
         $this->assertDatabaseHas('artists', ['id' => $artist->id]);
         $this->assertDatabaseHas('releases', ['id' => $release->id]);
         $this->assertDatabaseHas('recordings', ['id' => $recording->id]);
