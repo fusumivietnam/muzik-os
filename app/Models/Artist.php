@@ -37,4 +37,16 @@ class Artist extends Model
     {
         return $this->belongsToMany(Recording::class)->withPivot('position')->withTimestamps();
     }
+
+    /** @return HasMany<Credit, $this> */
+    public function credits(): HasMany
+    {
+        return $this->hasMany(Credit::class);
+    }
+
+    /** @return HasMany<MetadataClaim, $this> */
+    public function metadataClaims(): HasMany
+    {
+        return $this->hasMany(MetadataClaim::class);
+    }
 }

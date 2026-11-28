@@ -47,3 +47,7 @@ Convert applicable scenarios to actual tests in the approved feature issue after
 ## R1 Core Catalog candidate extensions
 
 Use existing A1–A4, R1/R2 and T1/T2. R1 medium 1 positions 1/2 reference T1/T2; medium 2 position 1 references T1 again. R2 medium 1 position 1 references T1. A1/A2 billed on R1 in order 1/2; A1 billed on T1; A2 on T2. Give A4 the same synthetic alias as A1; retain separate IDs. Test a duplicate placement, duplicate billed artist/order, missing reference, unknown duration/date, year-only and month-precision dates, invalid February date, and rollback on invalid reorder. Test-only fixtures, no external calls or public exposure. See CAT-01–06 in [schema proposal](./core-catalog-schema.md); not executed.
+
+## Credits and provenance candidate extensions
+
+C1 = A3 producer on T1; C2 = A2 performer on T2. S1 entry 01 supports C1, entry 02 merely mentions C2; synthetic S2 disputes C1. For E2, add separate R1 release_date assertions (2024 year-only and 2025-02-01) with distinct evidence. Do not update R1's canonical date. Synthetic rights decision permits reference_metadata only; no real permission. Test PROV-01–06 from [schema proposal](./credits-provenance-schema.md), including duplicate/invalid targets, contradictory evidence, denied/expired rights and internal-only behavior. Not executed.

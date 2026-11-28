@@ -31,4 +31,16 @@ class Recording extends Model
     {
         return $this->belongsToMany(Artist::class)->withPivot('position')->withTimestamps()->orderByPivot('position');
     }
+
+    /** @return HasMany<Credit, $this> */
+    public function credits(): HasMany
+    {
+        return $this->hasMany(Credit::class);
+    }
+
+    /** @return HasMany<MetadataClaim, $this> */
+    public function metadataClaims(): HasMany
+    {
+        return $this->hasMany(MetadataClaim::class);
+    }
 }
