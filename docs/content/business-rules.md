@@ -32,3 +32,7 @@ See [Credits & Provenance schema proposal](./credits-provenance-schema.md) for c
 ## Publication and authorization proposal
 
 See [Publication & Authorization](./publication-authorization-schema.md) for proposed BR-03/05/06/07 refinements: explicit permissions, immutable revisions, verification decisions, rights gates and transactional publication. No schema approval or actual role changes inferred.
+
+## Catalog administration proposal
+
+See [Catalog Administration & Relationship Provenance](./catalog-administration-schema.md) for proposed BR-01/02/03/05/06/07 refinements: authorized audited working mutations, exact relationship assertions, evidence and v2 immutable projection. No schema approval inferred.

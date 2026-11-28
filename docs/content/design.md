@@ -29,3 +29,7 @@ Listening Panel: show selected recording, artist, linked releases and validated 
 Admin navigation: Overview, Catalog, Sources & Rights, Review, Settings. Prefer contextual entity tabs (overview, relationships, credits, evidence, listening, history where applicable) over a sidebar item per table. Keep native starter auth, settings and appearance. Review links back to entity and evidence; public record links only when published. No draft leakage. See [domain requirements](./domain-requirements.md) for business contracts; exact schema and workflow implementation remain unapproved.
 
 Review end-to-end on actual starter with fictional data: search → release → recording → contributor → source → referenced entity; listening selection survives navigation; correction → internal review → authorized decision → separately authorized publication, with traceable evidence. Test unauthorized access, empty/error states and mobile. No independent prototype or baseline.
+
+## Catalog administration concept
+
+See [Catalog Administration & Relationship Provenance](./catalog-administration-schema.md) for proposed internal screen hierarchy, native components, permissions, responsive states and ADM-08 review. No independent prototype, UI implementation or baseline approved by this proposal.
