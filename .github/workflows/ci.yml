@@ -103,6 +103,12 @@ jobs:
         id: catalog
         run: php artisan test tests/Feature/Catalog
 
+      - name: Diagnose publication formatting (temporary)
+        run: |
+          vendor/bin/pint app/Services/Catalog/PublicationService.php
+          git diff -- app/Services/Catalog/PublicationService.php
+          git diff --exit-code -- app/Services/Catalog/PublicationService.php
+
       - name: Run upstream CI checks
         id: regression
         run: composer ci:check
