@@ -282,7 +282,7 @@ class PublicationService
                 $this->requireRule(! array_key_exists($claim->field, $fields), 'Conflicting field selections.');
                 $fields[$claim->field] = $claim->asserted_value;
             } else {
-                $this->requireRule(! ($entity instanceof Artist) && $claim->release_id === $target['release_id']
+                $this->requireRule($entity instanceof Artist === false && $claim->release_id === $target['release_id']
                     && $claim->recording_id === $target['recording_id'], 'Unrelated credit.');
                 $this->requireRule(! isset($credits[$claim->id]), 'Duplicate credit selection.');
                 $credits[$claim->id] = [
