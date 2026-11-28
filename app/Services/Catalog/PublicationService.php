@@ -80,7 +80,7 @@ class PublicationService
             return Release::query()->lockForUpdate()->findOrFail($revision->release_id);
         }
 
-        return Recording::query()->lockForUpdate()->findOrFail($revision->recording_id);
+        return Recording::query()->lockForUpdate()->findOrFail($revision->recording_id ?? throw new DomainException('Missing recording target.'));
     }
 
     private function lockEntity(Artist|Release|Recording $entity): Artist|Release|Recording
@@ -103,7 +103,7 @@ class PublicationService
     {
         return $verification->credit_id !== null
             ? Credit::query()->lockForUpdate()->findOrFail($verification->credit_id)
-            : MetadataClaim::query()->lockForUpdate()->findOrFail($verification->metadata_claim_id);
+            : MetadataClaim::query()->lockForUpdate()->findOrFail($verification->metadata_claim_id ?? throw new DomainException('Missing claim target.'));
     }
 
     private function canonical(mixed $value): mixed
