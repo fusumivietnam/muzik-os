@@ -312,7 +312,7 @@ class PublicationService
             $payload = $this->payload($entity, $verifications, now());
             $latest = $entity->revisions()->orderByDesc('revision_no')->first();
             $revision = CatalogRevision::query()->create($this->target($entity) + [
-                'revision_no' => ($latest?->revision_no ?? 0) + 1,
+                'revision_no' => ($latest->revision_no ?? 0) + 1,
                 'created_by' => $actor->id,
                 'payload' => $payload,
                 'content_sha256' => $this->digest($payload),
@@ -332,7 +332,7 @@ class PublicationService
     private function append(CatalogRevision $revision, User $actor, string $action, string $reason, int $expected): CatalogRevisionEvent
     {
         $event = $this->latestEvent($revision);
-        $this->requireRule(($event?->sequence ?? 0) === $expected, 'Stale revision event sequence.');
+        $this->requireRule(($event->sequence ?? 0) === $expected, 'Stale revision event sequence.');
         $allowed = match ($event?->action) {
             null => ['submitted'],
             'submitted' => ['accepted', 'rejected'],
@@ -444,7 +444,7 @@ class PublicationService
                 $this->requireRule($active?->id === $expectedActiveRevision, 'Stale active publication.');
                 $this->requireRule($active === null || $active->revision_no < $revision->revision_no, 'Cannot replace with an older revision.');
                 if ($active !== null) {
-                    $this->append($active, $actor, 'superseded', 'Replaced by revision '.$revision->id, $this->latestEvent($active)?->sequence ?? 0);
+                    $this->append($active, $actor, 'superseded', 'Replaced by revision '.$revision->id, $this->latestEvent($active)->sequence ?? 0);
                 }
             }
 
