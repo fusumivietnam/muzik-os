@@ -1,0 +1,66 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+type Metadata = Record<string, string | number | null>;
+type Props = {
+    type: string;
+    id: number;
+    working: { metadata: Metadata; aliases?: unknown[]; billing?: unknown[]; tracks?: unknown[] };
+    sequence: number;
+    published: Record<string, unknown> | null;
+    canEdit: boolean;
+};
+
+export default function CatalogShow({ type, id, working, sequence, published, canEdit }: Props) {
+    const form = useForm({ metadata: working.metadata, expected: sequence, reason: '' });
+    const base = '/admin/catalog/' + type;
+    const title = working.metadata.display_name ?? working.metadata.title ?? id;
+
+    return (
+        <div className="flex flex-col gap-6 p-4 md:p-6">
+            <Head title={String(title)} />
+            <Link href={base} className="text-sm underline">Back to {type}</Link>
+            <header className="grid gap-2">
+                <p className="text-sm text-muted-foreground">Working record #{id} · Version {sequence}</p>
+                <h1 className="break-words text-2xl font-semibold">{title}</h1>
+                <p className="text-sm">{published ? 'Eligible published snapshot exists' : 'No eligible published snapshot'}</p>
+            </header>
+            <form className="grid gap-4 rounded-lg border p-4" onSubmit={(event) => {
+                event.preventDefault();
+                form.patch(base + '/' + id, { onSuccess: () => form.reset('reason') });
+            }}>
+                <h2 className="font-medium">Overview</h2>
+                {Object.entries(form.data.metadata).map(([field, value]) => (
+                    <div key={field} className="grid gap-2">
+                        <Label htmlFor={field}>{field.replaceAll('_', ' ')}</Label>
+                        <Input id={field} disabled={!canEdit} value={value ?? ''} onChange={(event) => form.setData('metadata', { ...form.data.metadata, [field]: event.target.value || null })} />
+                    </div>
+                ))}
+                {canEdit && <>
+                    <Label htmlFor="reason">Reason</Label>
+                    <Input id="reason" required maxLength={4000} value={form.data.reason} onChange={(event) => form.setData('reason', event.target.value)} />
+                    {Object.entries(form.errors).map(([key, message]) => <InputError key={key} message={message} />)}
+                    <Button className="w-fit" disabled={form.processing}>Save working metadata</Button>
+                </>}
+            </form>
+            <section className="grid gap-3 rounded-lg border p-4">
+                <h2 className="font-medium">Relationships</h2>
+                {(['aliases', 'billing', 'tracks'] as const).map((key) => working[key] && (
+                    <div key={key}>
+                        <h3 className="text-sm font-medium">{key}</h3>
+                        <p className="text-sm text-muted-foreground">{working[key].length} working rows</p>
+                    </div>
+                ))}
+            </section>
+            <section className="grid gap-2 rounded-lg border p-4">
+                <h2 className="font-medium">Eligible published snapshot</h2>
+                {published ? <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(published, null, 2)}</pre> : <p className="text-sm text-muted-foreground">Not available.</p>}
+            </section>
+        </div>
+    );
+}
+
+CatalogShow.layout = { breadcrumbs: [{ title: 'Catalog', href: '/admin/catalog' }] };
