@@ -80,7 +80,7 @@ return new class extends Migration
         DB::statement("ALTER TABLE catalog_revision_events ADD CONSTRAINT catalog_revision_events_valid CHECK (sequence > 0 AND action IN ('submitted', 'accepted', 'rejected', 'published', 'withdrawn', 'superseded') AND reason ~ '[^[:space:]]')");
 
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION catalog_prevent_history_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION catalog_prevent_history_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 RAISE EXCEPTION 'Catalog history is immutable' USING ERRCODE = '23514';
             END;
@@ -91,7 +91,7 @@ return new class extends Migration
         }
 
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION catalog_guard_manifest() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION catalog_guard_manifest() RETURNS trigger LANGUAGE plpgsql AS $$
             BEGIN
                 PERFORM id FROM catalog_revisions WHERE id = NEW.revision_id FOR UPDATE;
                 IF EXISTS (SELECT 1 FROM catalog_revision_events WHERE revision_id = NEW.revision_id) THEN
@@ -102,7 +102,7 @@ return new class extends Migration
             $$;
             CREATE TRIGGER catalog_manifest_insert BEFORE INSERT ON catalog_revision_verifications FOR EACH ROW EXECUTE FUNCTION catalog_guard_manifest();
 
-            CREATE FUNCTION catalog_guard_event() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION catalog_guard_event() RETURNS trigger LANGUAGE plpgsql AS $$
             DECLARE previous_action text; previous_sequence integer;
             BEGIN
                 PERFORM id FROM catalog_revisions WHERE id = NEW.revision_id FOR UPDATE;
@@ -121,7 +121,7 @@ return new class extends Migration
             $$;
             CREATE TRIGGER catalog_event_insert BEFORE INSERT ON catalog_revision_events FOR EACH ROW EXECUTE FUNCTION catalog_guard_event();
 
-            CREATE FUNCTION catalog_guard_right_chain() RETURNS trigger LANGUAGE plpgsql AS $$
+            CREATE OR REPLACE FUNCTION catalog_guard_right_chain() RETURNS trigger LANGUAGE plpgsql AS $$
             DECLARE predecessor source_rights%ROWTYPE;
             BEGIN
                 PERFORM id FROM sources WHERE id = NEW.source_id FOR UPDATE;
