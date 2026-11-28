@@ -43,4 +43,10 @@ class Recording extends Model
     {
         return $this->hasMany(MetadataClaim::class);
     }
+
+    /** @return HasMany<CatalogRevision, $this> */
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(CatalogRevision::class);
+    }
 }

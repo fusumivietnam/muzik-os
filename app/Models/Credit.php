@@ -60,4 +60,10 @@ class Credit extends Model
 
         return $this->evidence()->where('stance', 'supports')->exists() ? 'supported' : 'unverified';
     }
+
+    /** @return HasMany<ClaimVerification, $this> */
+    public function verifications(): HasMany
+    {
+        return $this->hasMany(ClaimVerification::class);
+    }
 }
