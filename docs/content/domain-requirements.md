@@ -71,3 +71,7 @@ Complete Credits maps to MUS-04, Universal Listening Links to MUS-06, Trust Cent
 ## R1 review
 
 [Core Catalog schema proposal](./core-catalog-schema.md) narrows MUS-01–03 to the first relational slice. No application implementation or publication authorized by the proposal.
+
+## Credits and provenance review
+
+[Credits & Provenance schema proposal](./credits-provenance-schema.md) covers MUS-04/05/10 with typed metadata assertions, evidence and source-rights candidates. No public exposure, review workflow or ingestion authorized.

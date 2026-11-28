@@ -23,4 +23,8 @@ Each feature issue links applicable MUS and BR IDs, specifies positive/negative 
 
 ## R1 proposal
 
-See [Core Catalog schema proposal](./core-catalog-schema.md) for candidate refinements of BR-01 and BR-08, including ordered artist attribution, track placement, partial dates and constraints. These are not approved migrations.
+See [Core Catalog schema proposal](./core-catalog-schema.md) for candidate refinements of BR-01 and BR-08, including ordered artist attribution, track placement, partial dates and constraints. Core Catalog schema was subsequently approved and implemented in PR #4.
+
+## Credits and provenance proposal
+
+See [Credits & Provenance schema proposal](./credits-provenance-schema.md) for candidate BR-02/03/07 refinements. Explicit claim targets, typed field assertions, evidence stance and rights scope are proposed; support is not verification. No schema approval or real-source permission inferred.
