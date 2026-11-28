@@ -1,7 +1,7 @@
 # Muzik OS operating rules
 
 ## Product and authority
-- Muzik OS is a Music Discovery & Knowledge Platform. The Music Website (Laravel/React/PostgreSQL) is the product; Docusaurus is a supporting read-only documentation and roadmap surface, not a separate management application.
+- Muzik OS is a Music Discovery & Knowledge Platform. The Music Website (Laravel/React/PostgreSQL) is the product; Docusaurus is deferred until the Music Website is complete and separately prioritized. Keep canonical Markdown in GitHub; do not build, maintain or deploy the documentation portal in current application delivery.
 - Public main is the sole SOT. After initial documentation bootstrap, deliver one approved issue, one branch, one integrated PR and CI; never commit application directly to main.
 - Use ChatGPT Web and GitHub native only. No external AI, agents, dispatcher, AI API or additional tools/services/costs without approval. GitHub Actions is deterministic build/test only, one long-lived workflow, read-only permissions, no pull_request_target, no automatic deployment.
 - Use official Laravel React starter, Laravel-native conventions, PostgreSQL and upstream npm. Verify candidate runtime versions against upstream and actual checks. Docker/Sail only when needed.
@@ -14,7 +14,7 @@
 - Use a stable Feature ID when a feature spans specs, design and evidence; small fixes need only a concise issue. Durable business rules live in specs; executable acceptance lives in Issues. Link rather than duplicate.
 - Read live visibility, main SHA, relevant issue/PR and these rules; search before reading. Minimal diff, no unrelated refactors, no repeated roadmap or full-repo/log/lockfile reads by default.
 - Work autonomously within approved scope: code, targeted tests, relevant docs, branch commits, PR and permitted CI. Ask approval for scope/architecture changes, design decisions, real data source rights, new services, permission changes, merge, preview or deployment.
-- Keep docs aligned in the same PR when affected; Issues/Milestones own delivery and acceptance, Projects provide views/native automation, Docusaurus presents evidence with snapshot time and source links. Wiki only indexes/how-to. No duplicate status store, fake progress percentages or new management backend.
+- Keep docs aligned in the same PR when affected; Issues/Milestones own delivery and acceptance, Projects provide views/native automation, GitHub presents delivery evidence; future Docusaurus integration is deferred. Wiki only indexes/how-to. No duplicate status store, fake progress percentages or new management backend.
 - Ready: approved scope, clear outcome, testable acceptance, required business rules and approved design where applicable.
 - Done for review: implementation matches scope; targeted checks then appropriate regression; data, accessibility and security checks proportionate to risk; relevant docs updated; exact SHA CI evidence; PR ready for human review. CI success does not imply human acceptance or deployment.
 - On failure diagnose first; do not rerun unchanged failed jobs unless a clear infrastructure fault. Report actual execution, missing runtime/permissions and blockers; never invent tests, logs or results.

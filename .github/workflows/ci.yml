@@ -46,19 +46,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check application and lockfile status
-        id: locks
-        shell: bash
+      - name: Require committed application lockfiles
         run: |
           test -f artisan
-          if [[ -f composer.lock && -f package-lock.json && -f docs/package-lock.json ]]; then
-            echo "bootstrap=false" >> "$GITHUB_OUTPUT"
-          elif [[ "$GITHUB_EVENT_NAME" == "pull_request" && "$GITHUB_HEAD_REF" == "r0/1-laravel-react-bootstrap" ]]; then
-            echo "bootstrap=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::Committed lockfiles required"
-            exit 1
-          fi
+          test -f composer.lock
+          test -f package-lock.json
 
       - name: Setup PHP (candidate runtime)
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # upstream v2
@@ -73,48 +65,10 @@ jobs:
         with:
           node-version: '24'
 
-      # Temporary R0-only lockfile generation. Remove after committing the artifact.
-      - name: Generate missing lockfiles
-        if: steps.locks.outputs.bootstrap == 'true'
-        run: |
-          if [ ! -f composer.lock ]; then
-            composer update --no-install --no-scripts --no-interaction --prefer-dist --no-progress
-          fi
-          if [ ! -f package-lock.json ]; then
-            npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          fi
-          if [ ! -f docs/package-lock.json ]; then
-            npm --prefix docs install --package-lock-only --ignore-scripts --no-audit --no-fund
-          fi
-
-      - name: Export generated lockfiles
-        if: steps.locks.outputs.bootstrap == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node 24)
-        with:
-          name: r0-lockfiles
-          path: |
-            composer.lock
-            package-lock.json
-            docs/package-lock.json
-          if-no-files-found: error
-          retention-days: 3
-
-      # Temporary text-only handoff for the GitHub connector. Only public lockfiles.
-      - name: Export lockfile checksums and text transport
-        if: steps.locks.outputs.bootstrap == 'true'
-        shell: bash
-        run: |
-          for file in composer.lock package-lock.json docs/package-lock.json; do
-            printf 'R0_LOCK_SHA %s %s\n' "$file" "$(git hash-object "$file")"
-            base64 -w 4096 "$file" | awk -v path="$file" '{printf "R0_LOCK_DATA %s %06d %s\n",path,NR,$0}'
-            printf 'R0_LOCK_END %s\n' "$file"
-          done
-
       - name: Install locked dependencies
         run: |
           composer install --no-interaction --prefer-dist --no-progress
           npm ci
-          npm --prefix docs ci
 
       - name: Prepare test application
         run: |
@@ -128,14 +82,3 @@ jobs:
       - name: Run upstream CI checks
         run: composer ci:check
 
-      - name: Build documentation
-        if: steps.locks.outcome == 'success' && !cancelled()
-        run: |
-          node docs/scripts/snapshot.mjs
-          npm --prefix docs run build
-
-      - name: Enforce committed lockfiles
-        if: steps.locks.outputs.bootstrap == 'true'
-        run: |
-          echo "::error::Bootstrap lockfiles generated; commit reviewed artifact before strict CI"
-          exit 1
