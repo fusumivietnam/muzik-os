@@ -351,12 +351,15 @@ class PublicationService
         ]);
     }
 
-    private function validateRevision(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at): void
+    /** @return array<string, mixed> */
+    private function validateRevision(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at): array
     {
         $manifest = $revision->verifications()->orderBy('claim_verifications.id')->get();
         $payload = $this->payload($entity, $manifest, $at);
         $this->requireRule($this->same($revision->payload, $payload)
             && hash_equals($revision->content_sha256, $this->digest($payload)), 'Revision content is not verified.');
+
+        return $payload;
     }
 
     /** @return list<CatalogRevision> */
@@ -397,10 +400,10 @@ class PublicationService
         if ($revision === null) {
             return null;
         }
-        $this->validateRevision($revision, $entity, $at);
+        $payload = $this->validateRevision($revision, $entity, $at);
         $this->validateDependencies($revision, $at);
 
-        return $revision->payload;
+        return $payload;
     }
 
     private function validateDependencies(CatalogRevision $revision, CarbonInterface $at): void
