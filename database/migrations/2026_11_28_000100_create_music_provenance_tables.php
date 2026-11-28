@@ -19,10 +19,13 @@ return new class extends Migration
         Schema::create('credits', function (Blueprint $table) {
             $table->id();
             $table->foreignId('artist_id')->constrained()->restrictOnDelete();
-            $table->foreignId('credit_role_id')->constrained()->restrictOnDelete()->index();
-            $table->foreignId('recording_id')->nullable()->constrained()->restrictOnDelete()->index();
-            $table->foreignId('release_id')->nullable()->constrained()->restrictOnDelete()->index();
+            $table->foreignId('credit_role_id')->constrained()->restrictOnDelete();
+            $table->foreignId('recording_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('release_id')->nullable()->constrained()->restrictOnDelete();
             $table->timestamps();
+            $table->index('credit_role_id');
+            $table->index('recording_id');
+            $table->index('release_id');
         });
 
         Schema::create('metadata_claims', function (Blueprint $table) {
@@ -48,14 +51,16 @@ return new class extends Migration
         Schema::create('evidence', function (Blueprint $table) {
             $table->id();
             $table->foreignId('source_id')->constrained()->restrictOnDelete();
-            $table->foreignId('credit_id')->nullable()->constrained()->restrictOnDelete()->index();
-            $table->foreignId('metadata_claim_id')->nullable()->constrained()->restrictOnDelete()->index();
+            $table->foreignId('credit_id')->nullable()->constrained()->restrictOnDelete();
+            $table->foreignId('metadata_claim_id')->nullable()->constrained()->restrictOnDelete();
             $table->string('locator', 512);
             $table->string('stance', 16);
             $table->date('observed_on')->nullable();
             $table->string('credited_as')->nullable();
             $table->string('role_as_written')->nullable();
             $table->timestamps();
+            $table->index('credit_id');
+            $table->index('metadata_claim_id');
         });
 
         Schema::create('source_rights', function (Blueprint $table) {

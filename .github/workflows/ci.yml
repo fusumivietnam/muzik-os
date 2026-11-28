@@ -80,7 +80,7 @@ jobs:
         run: npm run build
 
       - name: Run targeted catalog tests
-        run: php artisan test --filter=CoreCatalogTest
+        run: php artisan test tests/Feature/Catalog
 
       - name: Run upstream CI checks
         run: composer ci:check

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -40,5 +41,21 @@ class Source extends Model
     public function rights(): HasMany
     {
         return $this->hasMany(SourceRight::class);
+    }
+
+    public function hasUnambiguousRecordedAllowance(string $scope, Carbon $at): bool
+    {
+        $decisions = $this->rights()
+            ->where('use_scope', $scope)
+            ->where('decided_at', '<=', $at)
+            ->get();
+
+        // Conservative evidence summary only; never authorizes actual ingestion.
+        $decision = $decisions->first();
+
+        return $decisions->count() === 1
+            && $decision !== null
+            && $decision->decision === 'allowed'
+            && ($decision->valid_until === null || $decision->valid_until->gt($at));
     }
 }

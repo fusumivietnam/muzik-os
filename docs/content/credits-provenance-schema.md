@@ -1,6 +1,6 @@
 # Music Credits, Evidence & Provenance — schema proposal
 
-Status: **Proposed schema; specification scope approved only**. Issue #5. Depends on Core Catalog merged PR #4, main CI #9. MUS-04/05/10, BR-02/03/07, AT-02. No migrations, real data, publication, user-facing endpoints, source-rights grant or deployment until separately approved.
+Status: **Approved for migrations, models, factories and tests by owner**. Issue #5. Depends on Core Catalog merged PR #4, main CI #9. MUS-04/05/10, BR-02/03/07, AT-02. No real data, publication, user-facing endpoints, source-rights grant or deployment.
 
 ## Domain rules
 
@@ -40,7 +40,7 @@ Conventional bigint IDs; timestamps; FK types compatible with existing core; res
 | credits | id PK; artist_id FK NOT NULL; credit_role_id FK NOT NULL; recording_id FK NULL; release_id FK NULL; timestamps |
 | metadata_claims | id PK; artist_id FK NULL; release_id FK NULL; recording_id FK NULL; field varchar(64); asserted_value jsonb NOT NULL; timestamps |
 | sources | id PK; title varchar(255); kind varchar(32) NULL; publisher varchar(255) NULL; reference_uri text NULL; reference_date date NULL; timestamps |
-| evidence | id PK; source_id FK NOT NULL; credit_id FK NULL; metadata_claim_id FK NULL; locator text NOT NULL; stance varchar(16) NOT NULL; observed_on date NULL; credited_as varchar(255) NULL; role_as_written varchar(255) NULL; timestamps |
+| evidence | id PK; source_id FK NOT NULL; credit_id FK NULL; metadata_claim_id FK NULL; locator varchar(512) NOT NULL; stance varchar(16) NOT NULL; observed_on date NULL; credited_as varchar(255) NULL; role_as_written varchar(255) NULL; timestamps |
 | source_rights | id PK; source_id FK NOT NULL; use_scope varchar(32); decision varchar(16); decision_reference text NOT NULL; decided_at timestamp; valid_until timestamp NULL; timestamps |
 
 ### Constraints and relation details
@@ -62,6 +62,6 @@ Conventional bigint IDs; timestamps; FK types compatible with existing core; res
 - PROV-05 / BR-07: synthetic rights decision for reference_metadata does not authorize factual_extraction/quotation/artwork. Denied/expired/unknown/conflicting decision not approval; support is independent of rights. No actual source approved, no network calls or real data.
 - PROV-06 / BR-06: no public credit/source routes, no inferred publication, no source fetching or raw excerpts; test factories only and empty catalog/source tables before fixtures. Later authorization and review remain separate.
 
-## Approval boundary
+## Approved implementation boundary
 
-Owner to approve six-table schema, explicit FK target strategy, controlled roles, typed metadata assertions, evidence stance/locator, source-rights history and non-verified evidence summary. No schema implementation until explicit approval. Rights workflow, actor/audit/revocation semantics, verification decisions, publication/authorization, public projection, corrections, Work/Track credits and source ingestion are subsequent scopes. No real source rights granted by this document.
+Owner approved the six-table schema and PROV-01–06. Implemented database constraints and Eloquent relationships; executable tests in MusicProvenanceTest.php, verification pending CI. Conservative recorded-allowance summary returns true only for a single applicable unexpired allowed record, never authorizes actual use. No rights workflow or mutation endpoint. Rights workflow, actor/audit/revocation semantics, verification decisions, publication/authorization, public projection, corrections, Work/Track credits and source ingestion are subsequent scopes. No real source rights granted by this document.
