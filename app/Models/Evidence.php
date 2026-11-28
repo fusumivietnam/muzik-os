@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
+ * @property int|null $relationship_claim_id
  * @property int $source_id
  * @property int|null $credit_id
  * @property int|null $metadata_claim_id
@@ -20,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $credited_as
  * @property string|null $role_as_written
  */
-#[Fillable(['source_id', 'credit_id', 'metadata_claim_id', 'locator', 'stance', 'observed_on', 'credited_as', 'role_as_written'])]
+#[Fillable(['relationship_claim_id', 'source_id', 'credit_id', 'metadata_claim_id', 'locator', 'stance', 'observed_on', 'credited_as', 'role_as_written'])]
 class Evidence extends Model
 {
     /** @use HasFactory<EvidenceFactory> */
@@ -52,5 +53,11 @@ class Evidence extends Model
     public function metadataClaim(): BelongsTo
     {
         return $this->belongsTo(MetadataClaim::class);
+    }
+
+    /** @return BelongsTo<RelationshipClaim, $this> */
+    public function relationshipClaim(): BelongsTo
+    {
+        return $this->belongsTo(RelationshipClaim::class);
     }
 }
