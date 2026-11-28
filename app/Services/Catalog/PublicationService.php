@@ -16,7 +16,6 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Closure;
 use DomainException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class PublicationService
@@ -32,11 +31,7 @@ class PublicationService
      */
     private function atomic(Closure $operation): mixed
     {
-        return DB::transaction(function () use ($operation) {
-            DB::select('SELECT pg_advisory_xact_lock(721901, 1)');
-
-            return $operation();
-        });
+        return CatalogTransaction::run($operation);
     }
 
     private function actor(User $user, string $ability): User
