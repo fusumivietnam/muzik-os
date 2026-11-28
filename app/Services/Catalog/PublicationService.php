@@ -27,7 +27,7 @@ class PublicationService
      *
      * @template T
      *
-     * @param Closure(): T $operation
+     * @param  Closure(): T  $operation
      * @return T
      */
     private function atomic(Closure $operation): mixed
@@ -265,7 +265,7 @@ class PublicationService
      * Generate only the allowlisted scalar fields and exact credit references
      * from accepted current verifications. No arbitrary draft payload is trusted.
      *
-     * @param iterable<ClaimVerification> $verifications
+     * @param  iterable<ClaimVerification>  $verifications
      * @return array<string, mixed>
      */
     private function payload(Artist|Release|Recording $entity, iterable $verifications, CarbonInterface $at): array
