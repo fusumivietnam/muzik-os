@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\EvidenceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $metadata_claim_id
  * @property string $locator
  * @property string $stance
- * @property \Illuminate\Support\Carbon|null $observed_on
+ * @property CarbonImmutable|null $observed_on
  * @property string|null $credited_as
  * @property string|null $role_as_written
  */

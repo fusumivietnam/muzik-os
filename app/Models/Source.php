@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\SourceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -15,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $kind
  * @property string|null $publisher
  * @property string|null $reference_uri
- * @property \Illuminate\Support\Carbon|null $reference_date
+ * @property CarbonImmutable|null $reference_date
  */
 #[Fillable(['title', 'kind', 'publisher', 'reference_uri', 'reference_date'])]
 class Source extends Model

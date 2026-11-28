@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\SourceRightFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,8 +15,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $use_scope
  * @property string $decision
  * @property string $decision_reference
- * @property \Illuminate\Support\Carbon $decided_at
- * @property \Illuminate\Support\Carbon|null $valid_until
+ * @property CarbonImmutable $decided_at
+ * @property CarbonImmutable|null $valid_until
  */
 #[Fillable(['source_id', 'use_scope', 'decision', 'decision_reference', 'decided_at', 'valid_until'])]
 class SourceRight extends Model
