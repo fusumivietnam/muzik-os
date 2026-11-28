@@ -89,7 +89,7 @@ jobs:
 
       - name: Export generated lockfiles
         if: steps.locks.outputs.bootstrap == 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node 24)
         with:
           name: r0-lockfiles
           path: |
@@ -98,6 +98,17 @@ jobs:
             docs/package-lock.json
           if-no-files-found: error
           retention-days: 3
+
+      # Temporary text-only handoff for the GitHub connector. Only public lockfiles.
+      - name: Export lockfile checksums and text transport
+        if: steps.locks.outputs.bootstrap == 'true'
+        shell: bash
+        run: |
+          for file in composer.lock package-lock.json docs/package-lock.json; do
+            printf 'R0_LOCK_SHA %s %s\n' "$file" "$(git hash-object "$file")"
+            base64 -w 4096 "$file" | awk -v path="$file" '{printf "R0_LOCK_DATA %s %06d %s\n",path,NR,$0}'
+            printf 'R0_LOCK_END %s\n' "$file"
+          done
 
       - name: Install locked dependencies
         run: |
@@ -118,6 +129,7 @@ jobs:
         run: composer ci:check
 
       - name: Build documentation
+        if: steps.locks.outcome == 'success' && !cancelled()
         run: |
           node docs/scripts/snapshot.mjs
           npm --prefix docs run build

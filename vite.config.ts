@@ -37,6 +37,8 @@ export default defineConfig({
     },
     lint: {
         ignorePatterns: [
+            'docs/**',
+            'design/prototype/**',
             'vendor/**',
             'node_modules/**',
             'public/**',
@@ -61,6 +63,9 @@ export default defineConfig({
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
             '.github/**',
+            'docs/**',
+            'design/prototype/**',
+            'README.md',
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
