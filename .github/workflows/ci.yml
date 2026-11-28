@@ -79,6 +79,9 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Run targeted catalog tests
+        run: php artisan test --filter=CoreCatalogTest
+
       - name: Run upstream CI checks
         run: composer ci:check
 

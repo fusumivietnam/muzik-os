@@ -1,6 +1,6 @@
 # R1 Core Music Catalog — schema proposal
 
-Status: **Proposed, not approved schema**. Scope authorized by owner: specification and review only, issue #3. No migration, model, seeder, route, dependency, real ingestion or deployment. References MUS-01–03, BR-01/03/06/07, candidate BR-08/09/10 and AT-01/05. Existing business rules take precedence; this document proposes refinements for owner approval.
+Status: **Approved for implementation** by owner, issue #3 / PR #4. Scope: migrations, models, relationships, synthetic factories and CAT-01–06 tests only. No public routes, real ingestion, default catalog seeding, new dependencies, merge or deployment. References MUS-01–03, BR-01/03/06/07, candidate BR-08/09/10 and AT-01/05. Existing business rules take precedence; this document proposes refinements for owner approval.
 
 ## Identity and scope
 
@@ -40,7 +40,7 @@ Use Laravel conventional table names, bigint identity primary keys, foreignId-co
 | artist_release | artist_id FK; release_id FK; position integer NOT NULL; composite PK(artist_id,release_id); UNIQUE(release_id,position); timestamps |
 | artist_recording | artist_id FK; recording_id FK; position integer NOT NULL; composite PK(artist_id,recording_id); UNIQUE(recording_id,position); timestamps |
 
-Aliases support MUS-01, not automatic identity merging. Artist kind candidate person/group/other; release_type candidate album/single/ep/other. Unknown = NULL, not fabricated unknown text. Exact vocabularies require owner approval. Do not add ISRC/UPC constraints until identifier/provenance rules are approved. No public URLs, artwork, audio or source copying in this slice.
+Aliases support MUS-01, not automatic identity merging. Artist kind candidate person/group/other; release_type candidate album/single/ep/other. Unknown = NULL, not fabricated unknown text. Exact vocabularies are intentionally not enforced as enums in this slice; nullable varchar fields preserve future review. Do not add ISRC/UPC constraints until identifier/provenance rules are approved. No public URLs, artwork, audio or source copying in this slice.
 
 ### Integrity and indexes
 
@@ -66,8 +66,8 @@ All initial synthetic core rows are internal/unpublished. Do not introduce publi
 - CAT-05 / BR-06/07: no public catalog exposure or real-data insertion, no automatic merge or deletion; referenced deletion restricted. Tests use isolated PostgreSQL with synthetic factories.
 - CAT-06: transaction rollback on invalid tracklist or billing reorder; no partial state. Test DB constraints as well as application validation; use Laravel RefreshDatabase on disposable PostgreSQL and targeted tests then composer ci:check.
 
-These are proposed test contracts, not executed tests.
+Executable CAT-01–06 tests are implemented in tests/Feature/Catalog/CoreCatalogTest.php; CI evidence must be recorded separately. Database constraints enforce calendar validity and write integrity. No HTTP write endpoints or Form Requests yet; application validation and authorized reorder operations belong to a later approved mutation slice.
 
-## Owner decision gate
+## Owner decision — approved core scope
 
 Approve or amend: numeric stable IDs and edition-level Release; aliases; ordered billed artist pivots; track medium/position; nullable date parts/duration; restricted deletes; internal-only core; no public routes or evidence/credit schema until next approved slice. If a public vertical slice is desired immediately, first approve publication and provenance rules rather than bypass them. Schema approval is distinct from scope to implement, merge or deploy.
