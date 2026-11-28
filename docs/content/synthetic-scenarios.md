@@ -51,3 +51,7 @@ Use existing A1–A4, R1/R2 and T1/T2. R1 medium 1 positions 1/2 reference T1/T2
 ## Credits and provenance candidate extensions
 
 C1 = A3 producer on T1; C2 = A2 performer on T2. S1 entry 01 supports C1, entry 02 merely mentions C2; synthetic S2 disputes C1. For E2, add separate R1 release_date assertions (2024 year-only and 2025-02-01) with distinct evidence. Do not update R1's canonical date. Synthetic rights decision permits reference_metadata only; no real permission. Test PROV-01–06 from [schema proposal](./credits-provenance-schema.md), including duplicate/invalid targets, contradictory evidence, denied/expired rights and internal-only behavior. Not executed.
+
+## Publication and authorization extensions
+
+Use synthetic users with no role, editor, reviewer, publisher and owner roles; unverified account variant. C1 exact evidence accepted only through explicit review; add dispute and source-rights expiry to invalidate eligibility. D1 draft never public; replacement revision and stale sequence test; no actual user provisioning. See PUB-01–07 in [schema proposal](./publication-authorization-schema.md). Not executed.
