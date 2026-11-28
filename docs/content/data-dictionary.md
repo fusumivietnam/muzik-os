@@ -19,3 +19,5 @@ Candidate field semantics for R1 review, not SQL columns, types, requiredness or
 | Timeline event (candidate) | target, event kind, sourced date, precision | Derived facts only; no standalone module authorized. |
 
 Verification, rights and publication are separate dimensions. Candidate verification vocabulary: unknown, unverified, verified, disputed; corrected describes revision history rather than inherent truth. Exact enums, required fields, cardinalities, constraints, retention and storage remain subject to R1 approval. No real examples or provider URLs.
+
+R1 candidate physical mapping and cardinalities: [Core Catalog schema proposal](./core-catalog-schema.md). Existing logical vocabulary remains authoritative until owner approval.
