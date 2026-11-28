@@ -28,3 +28,7 @@ See [Core Catalog schema proposal](./core-catalog-schema.md) for candidate refin
 ## Credits and provenance proposal
 
 See [Credits & Provenance schema proposal](./credits-provenance-schema.md) for candidate BR-02/03/07 refinements. Explicit claim targets, typed field assertions, evidence stance and rights scope are proposed; support is not verification. No schema approval or real-source permission inferred.
+
+## Publication and authorization proposal
+
+See [Publication & Authorization](./publication-authorization-schema.md) for proposed BR-03/05/06/07 refinements: explicit permissions, immutable revisions, verification decisions, rights gates and transactional publication. No schema approval or actual role changes inferred.

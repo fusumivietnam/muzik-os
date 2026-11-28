@@ -75,3 +75,7 @@ Complete Credits maps to MUS-04, Universal Listening Links to MUS-06, Trust Cent
 ## Credits and provenance review
 
 [Credits & Provenance schema proposal](./credits-provenance-schema.md) covers MUS-04/05/10 with typed metadata assertions, evidence and source-rights candidates. No public exposure, review workflow or ingestion authorized.
+
+## Publication and authorization review
+
+[Publication & Authorization proposal](./publication-authorization-schema.md) defines candidate lifecycle, authorization matrix, verification and public eligibility for MUS-05/07/08/09/10. Public routes and correction submission remain deferred.

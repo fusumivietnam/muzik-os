@@ -23,3 +23,5 @@ Verification, rights and publication are separate dimensions. Candidate verifica
 R1 candidate physical mapping and cardinalities: [Core Catalog schema proposal](./core-catalog-schema.md). Existing logical vocabulary remains authoritative until owner approval.
 
 Credits/provenance physical candidates: [schema proposal](./credits-provenance-schema.md). Metadata claim means a typed asserted field value on exactly one existing entity; evidence identifies the exact claim and source locator. Source rights are scope-specific decisions, independent of verification and publication.
+
+Publication candidates: catalog revision = immutable typed projection candidate; claim verification = actor decision over exact claim/evidence snapshot; revision verification manifest = explicit accepted claim references; revision event = append-only lifecycle action; catalog role = server-side capability category, default none. See [schema proposal](./publication-authorization-schema.md).
