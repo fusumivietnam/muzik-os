@@ -22,6 +22,13 @@ type Props = {
         }[];
     };
     sequence: number;
+    history: {
+        sequence: number;
+        actor_id: number;
+        action: string;
+        reason: string;
+        occurred_at: string;
+    }[];
     published: Record<string, unknown> | null;
     canEdit: boolean;
 };
@@ -31,6 +38,7 @@ export default function CatalogShow({
     id,
     working,
     sequence,
+    history,
     published,
     canEdit,
 }: Props) {
@@ -121,6 +129,29 @@ export default function CatalogShow({
                 sequence={sequence}
                 canEdit={canEdit}
             />
+            <section className="grid gap-2 rounded-lg border p-4">
+                <h2 className="font-medium">History</h2>
+                <p className="text-sm text-muted-foreground">
+                    Latest 25 working catalog changes.
+                </p>
+                {history.length === 0 && <p>No recorded changes.</p>}
+                <ol className="grid gap-3">
+                    {history.map((event) => (
+                        <li className="grid gap-1 text-sm" key={event.sequence}>
+                            <p className="font-medium">
+                                Version {event.sequence} · {event.action}
+                            </p>
+                            <p className="text-muted-foreground">
+                                Actor #{event.actor_id} ·{' '}
+                                <time dateTime={event.occurred_at}>
+                                    {event.occurred_at}
+                                </time>
+                            </p>
+                            <p className="break-words">{event.reason}</p>
+                        </li>
+                    ))}
+                </ol>
+            </section>
             <section className="grid gap-2 rounded-lg border p-4">
                 <h2 className="font-medium">Eligible published snapshot</h2>
                 {published ? (

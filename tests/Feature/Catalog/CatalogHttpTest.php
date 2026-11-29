@@ -31,6 +31,27 @@ class CatalogHttpTest extends TestCase
         $this->assertSame('Synthetic updated', $artist->fresh()->display_name);
     }
 
+    public function test_adm_07_history_is_internal_and_target_scoped(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $this->actingAs($editor)->post('/admin/catalog/artists', ['metadata' => ['display_name' => 'Synthetic A'], 'reason' => 'Created A'])->assertRedirect();
+        $artist = Artist::query()->firstOrFail();
+        $url = '/admin/catalog/artists/'.$artist->id;
+        $this->post('/admin/catalog/artists', ['metadata' => ['display_name' => 'Synthetic B'], 'reason' => 'Created B'])->assertRedirect();
+        $this->patch($url, ['metadata' => ['display_name' => 'Synthetic updated'], 'expected' => 1, 'reason' => 'Updated A'])->assertRedirect();
+
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get($url)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('catalog/show')
+                ->has('history', 2)
+                ->where('history.0.sequence', 2)
+                ->where('history.0.actor_id', $editor->id)
+                ->where('history.0.reason', 'Updated A')
+                ->where('history.1.reason', 'Created A')
+                ->missing('history.0.before_snapshot')
+                ->missing('history.0.after_snapshot'));
+        $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    }
+
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void
     {
         $editor = User::factory()->create(['catalog_role' => 'editor']);

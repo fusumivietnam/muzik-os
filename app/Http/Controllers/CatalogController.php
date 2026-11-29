@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Artist;
+use App\Models\CatalogMutationEvent;
 use App\Models\Recording;
 use App\Models\Release;
 use App\Models\User;
@@ -58,6 +59,11 @@ class CatalogController extends Controller
                 'id' => $entity->id,
                 'working' => $this->mutations->snapshot($entity),
                 'sequence' => $this->mutations->sequence($entity),
+                'history' => CatalogMutationEvent::query()
+                    ->where($this->mutations->target($entity))
+                    ->orderByDesc('sequence')
+                    ->limit(25)
+                    ->get(['sequence', 'actor_id', 'action', 'reason', 'occurred_at']),
                 'published' => $this->publication->eligibleProjection($entity),
                 'canEdit' => Gate::allows('catalog.edit'),
             ]);
