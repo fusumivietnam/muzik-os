@@ -135,6 +135,7 @@ class CatalogController extends Controller
                         'alias' => ['artist_alias_id' => 'required|integer|min:1', 'asserted_alias' => 'required|string|max:255'],
                         'release_billing', 'recording_billing' => ['billed_artist_id' => 'required|integer|min:1', 'asserted_position' => 'required|integer|min:1|max:2147483647'],
                         'track_placement' => ['track_id' => 'required|integer|min:1', 'asserted_recording_id' => 'required|integer|min:1|exists:recordings,id', 'asserted_medium_no' => 'required|integer|min:1|max:2147483647', 'asserted_position' => 'required|integer|min:1|max:2147483647', 'asserted_display_title' => 'nullable|string|max:255'],
+                        default => abort(422),
                     };
                     $data = $request->validate($rules);
                     $this->mutations->addRelationshipClaim($user, $entity, $expected, ['kind' => $kind] + $data, $reason);
@@ -142,11 +143,12 @@ class CatalogController extends Controller
                 case 'evidence':
                     $data = $request->validate(['claim_type' => 'required|in:metadata,relationship,credit', 'claim_id' => 'required|integer|min:1', 'source_id' => 'required|integer|min:1|exists:sources,id', 'locator' => 'required|string|max:512', 'stance' => 'required|in:supports,disputes,mentions']);
                     $claim = match ($data['claim_type']) {
-                        'metadata' => MetadataClaim::query()->findOrFail($data['claim_id']),
-                        'relationship' => RelationshipClaim::query()->findOrFail($data['claim_id']),
-                        'credit' => Credit::query()->findOrFail($data['claim_id']),
+                        'metadata' => MetadataClaim::query()->findOrFail((int) $data['claim_id']),
+                        'relationship' => RelationshipClaim::query()->findOrFail((int) $data['claim_id']),
+                        'credit' => Credit::query()->findOrFail((int) $data['claim_id']),
+                        default => abort(422),
                     };
-                    $source = Source::query()->findOrFail($data['source_id']);
+                    $source = Source::query()->findOrFail((int) $data['source_id']);
                     $this->mutations->addEvidence($user, $entity, $expected, $claim, $source, $data['locator'], $data['stance'], $reason);
                     break;
                 default:
