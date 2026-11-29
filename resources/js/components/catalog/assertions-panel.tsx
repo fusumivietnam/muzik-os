@@ -77,18 +77,14 @@ function EvidenceForm({
                 required
                 maxLength={512}
                 value={form.data.locator}
-                onChange={(event) =>
-                    form.setData('locator', event.target.value)
-                }
+                onChange={(event) => form.setData('locator', event.target.value)}
             />
             <Label htmlFor={prefix + '-stance'}>Stance</Label>
             <select
                 id={prefix + '-stance'}
                 className="rounded-md border bg-background p-2 text-sm"
                 value={form.data.stance}
-                onChange={(event) =>
-                    form.setData('stance', event.target.value)
-                }
+                onChange={(event) => form.setData('stance', event.target.value)}
             >
                 <option value="supports">Supports</option>
                 <option value="disputes">Disputes</option>
@@ -139,14 +135,15 @@ export default function AssertionsPanel({
                         {JSON.stringify(assertion.value, null, 2)}
                     </pre>
                     <p className="text-sm">
-                        Evidence: {assertion.evidence_status} · Latest decision:{' '}
-                        {assertion.latest_decision ?? 'None'}
+                        Evidence: {assertion.evidence_status} · Latest
+                        decision: {assertion.latest_decision ?? 'None'}
                     </p>
                     {assertion.evidence.length === 0 && <p>No evidence.</p>}
                     <ul className="grid gap-2 text-sm">
                         {assertion.evidence.map((row) => (
                             <li className="break-words" key={row.id}>
-                                {row.stance} · {row.source.title} · {row.locator}
+                                {row.stance} · {row.source.title} ·{' '}
+                                {row.locator}
                             </li>
                         ))}
                     </ul>

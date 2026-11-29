@@ -1,6 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
-import AssertionsPanel from '@/components/catalog/assertions-panel';
-import type { Assertion, SourceOption } from '@/components/catalog/assertions-panel';
+import AssertionsPanel, {
+    type Assertion,
+    type SourceOption,
+} from '@/components/catalog/assertions-panel';
 import RelationshipEditor from '@/components/catalog/relationship-editor';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -136,7 +138,7 @@ export default function CatalogShow({
                 canEdit={canEdit}
             />
             <AssertionsPanel
-                key={type + ':' + id + ':' + sequence}
+                key={'assertions:' + type + ':' + id + ':' + sequence}
                 base={base + '/' + id + '/provenance/'}
                 assertions={assertions}
                 sources={sources}

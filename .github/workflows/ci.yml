@@ -107,6 +107,12 @@ jobs:
         id: regression
         run: composer ci:check
 
+      - name: Temporary formatter diagnostic on regression failure
+        if: ${{ failure() && steps.regression.outcome == 'failure' }}
+        run: |
+          npx --no-install vp check --fix || true
+          git diff -- resources/js/components/catalog/assertions-panel.tsx resources/js/pages/catalog/show.tsx
+
       - name: Audit Composer dependencies
         id: composer_audit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
