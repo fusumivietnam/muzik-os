@@ -1,0 +1,231 @@
+import { Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+type Working = {
+    aliases?: { id: number; name: string }[];
+    billing?: { artist_id: number; position: number }[];
+    tracks?: {
+        id: number;
+        recording_id: number;
+        medium_no: number;
+        position: number;
+        display_title: string | null;
+    }[];
+};
+type Props = {
+    base: string;
+    working: Working;
+    sequence: number;
+    canEdit: boolean;
+};
+type Field = { name: string; label: string; numeric?: boolean; optional?: boolean };
+
+function AddRelationship({
+    base,
+    sequence,
+    command,
+    fields,
+}: {
+    base: string;
+    sequence: number;
+    command: string;
+    fields: Field[];
+}) {
+    const form = useForm<Record<string, string | number>>({
+        expected: sequence,
+        reason: '',
+        ...Object.fromEntries(fields.map((field) => [field.name, ''])),
+    });
+
+    return (
+        <form
+            className="grid gap-3 rounded-lg border p-3"
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post(base + command);
+            }}
+        >
+            <h3 className="font-medium">Add or edit {command}</h3>
+            {fields.map((field) => (
+                <div className="grid gap-2" key={field.name}>
+                    <Label htmlFor={command + '-' + field.name}>
+                        {field.label}
+                    </Label>
+                    <Input
+                        id={command + '-' + field.name}
+                        type={field.numeric ? 'number' : 'text'}
+                        min={field.numeric ? 1 : undefined}
+                        step={field.numeric ? 1 : undefined}
+                        required={!field.optional}
+                        value={form.data[field.name]}
+                        onChange={(event) =>
+                            form.setData(field.name, event.target.value)
+                        }
+                    />
+                </div>
+            ))}
+            <Label htmlFor={command + '-reason'}>Reason</Label>
+            <Input
+                id={command + '-reason'}
+                required
+                maxLength={4000}
+                value={form.data.reason}
+                onChange={(event) => form.setData('reason', event.target.value)}
+            />
+            {Object.entries(form.errors).map(([key, message]) => (
+                <InputError key={key} message={message} />
+            ))}
+            <Button className="w-fit" disabled={form.processing}>
+                Save {command}
+            </Button>
+        </form>
+    );
+}
+
+function OrderEditor({
+    base,
+    sequence,
+    command,
+    rows,
+}: {
+    base: string;
+    sequence: number;
+    command: string;
+    rows: { id: number; position: number; medium_no?: number }[];
+}) {
+    const form = useForm({ expected: sequence, rows, reason: '' });
+    const [confirmed, setConfirmed] = useState(false);
+
+    return (
+        <form
+            className="grid gap-3 rounded-lg border p-3"
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (confirmed) {
+                    form.post(base + command);
+                }
+            }}
+        >
+            <h3 className="font-medium">Reorder {command === 'track-order' ? 'tracks' : 'billing'}</h3>
+            {form.data.rows.map((row, index) => (
+                <div className="grid gap-2 sm:grid-cols-3" key={row.id}>
+                    <span className="self-center text-sm">#{row.id}</span>
+                    {row.medium_no !== undefined && (
+                        <div className="grid gap-1">
+                            <Label htmlFor={command + '-medium-' + row.id}>
+                                Medium
+                            </Label>
+                            <Input
+                                id={command + '-medium-' + row.id}
+                                type="number"
+                                min={1}
+                                required
+                                value={row.medium_no}
+                                onChange={(event) => {
+                                    setConfirmed(false);
+                                    form.setData('rows', form.data.rows.map((item, i) => i === index ? { ...item, medium_no: Number(event.target.value) } : item));
+                                }}
+                            />
+                        </div>
+                    )}
+                    <div className="grid gap-1">
+                        <Label htmlFor={command + '-position-' + row.id}>
+                            Position
+                        </Label>
+                        <Input
+                            id={command + '-position-' + row.id}
+                            type="number"
+                            min={1}
+                            required
+                            value={row.position}
+                            onChange={(event) => {
+                                setConfirmed(false);
+                                form.setData('rows', form.data.rows.map((item, i) => i === index ? { ...item, position: Number(event.target.value) } : item));
+                            }}
+                        />
+                    </div>
+                </div>
+            ))}
+            <Label htmlFor={command + '-reason'}>Reason</Label>
+            <Input
+                id={command + '-reason'}
+                required
+                maxLength={4000}
+                value={form.data.reason}
+                onChange={(event) => form.setData('reason', event.target.value)}
+            />
+            <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+                Confirm complete working order
+            </label>
+            {Object.entries(form.errors).map(([key, message]) => (
+                <InputError key={key} message={message} />
+            ))}
+            <Button className="w-fit" disabled={!confirmed || form.processing}>
+                Save order
+            </Button>
+        </form>
+    );
+}
+
+export default function RelationshipEditor({ base, working, sequence, canEdit }: Props) {
+    return (
+        <section className="grid gap-4 rounded-lg border p-4">
+            <h2 className="font-medium">Relationships</h2>
+            <p className="text-sm text-muted-foreground">
+                Working relationships only. Each assertion requires separate evidence and review.
+            </p>
+            {working.aliases && (
+                <>
+                    <h3 className="font-medium">Aliases</h3>
+                    {working.aliases.length === 0 && <p>No aliases.</p>}
+                    {working.aliases.map((alias) => (
+                        <p className="break-words text-sm" key={alias.id}>#{alias.id} · {alias.name}</p>
+                    ))}
+                    {canEdit && <AddRelationship base={base} sequence={sequence} command="alias" fields={[{ name: 'name', label: 'Alias spelling' }]} />}
+                </>
+            )}
+            {working.billing && (
+                <>
+                    <h3 className="font-medium">Artist billing</h3>
+                    {working.billing.length === 0 && <p>No billed artists.</p>}
+                    {working.billing.map((row) => (
+                        <Link className="text-sm underline" key={row.artist_id} href={'/admin/catalog/artists/' + row.artist_id}>
+                            {row.position}. Artist #{row.artist_id}
+                        </Link>
+                    ))}
+                    {canEdit && (
+                        <>
+                            <Link className="text-sm underline" href="/admin/catalog/artists">Find existing artist ID</Link>
+                            <AddRelationship base={base} sequence={sequence} command="billing" fields={[{ name: 'artist_id', label: 'Existing artist ID', numeric: true }, { name: 'position', label: 'Position', numeric: true }]} />
+                            {working.billing.length > 0 && <OrderEditor base={base} sequence={sequence} command="billing-order" rows={working.billing.map((row) => ({ id: row.artist_id, position: row.position }))} />}
+                        </>
+                    )}
+                </>
+            )}
+            {working.tracks && (
+                <>
+                    <h3 className="font-medium">Tracklist</h3>
+                    {working.tracks.length === 0 && <p>No tracks.</p>}
+                    {working.tracks.map((track) => (
+                        <div className="grid gap-1 text-sm" key={track.id}>
+                            <p className="break-words">Medium {track.medium_no} · Track {track.position} · Placement #{track.id}{track.display_title ? ' · ' + track.display_title : ''}</p>
+                            <Link className="underline" href={'/admin/catalog/recordings/' + track.recording_id}>Recording #{track.recording_id}</Link>
+                        </div>
+                    ))}
+                    {canEdit && (
+                        <>
+                            <Link className="text-sm underline" href="/admin/catalog/recordings">Find existing recording ID</Link>
+                            <AddRelationship base={base} sequence={sequence} command="track" fields={[{ name: 'track_id', label: 'Existing placement ID (blank to add)', numeric: true, optional: true }, { name: 'recording_id', label: 'Existing recording ID', numeric: true }, { name: 'medium_no', label: 'Medium', numeric: true }, { name: 'position', label: 'Position', numeric: true }, { name: 'display_title', label: 'Display title', optional: true }]} />
+                            {working.tracks.length > 0 && <OrderEditor base={base} sequence={sequence} command="track-order" rows={working.tracks.map((row) => ({ id: row.id, medium_no: row.medium_no, position: row.position }))} />}
+                        </>
+                    )}
+                </>
+            )}
+        </section>
+    );
+}

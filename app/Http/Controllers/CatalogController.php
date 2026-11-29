@@ -49,6 +49,7 @@ class CatalogController extends Controller
     public function show(string $type, int $id): Response
     {
         Gate::authorize('catalog.view');
+
         return CatalogTransaction::run(function () use ($type, $id) {
             $entity = $this->mutations->find($type, $id, true);
 
@@ -88,6 +89,7 @@ class CatalogController extends Controller
 
         return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
     }
+
     public function relationship(Request $request, string $type, int $id, string $command): RedirectResponse
     {
         Gate::authorize('catalog.edit');

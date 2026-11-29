@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import RelationshipEditor from '@/components/catalog/relationship-editor';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,9 +11,9 @@ type Props = {
     id: number;
     working: {
         metadata: Metadata;
-        aliases?: unknown[];
-        billing?: unknown[];
-        tracks?: unknown[];
+        aliases?: { id: number; name: string }[];
+        billing?: { artist_id: number; position: number }[];
+        tracks?: { id: number; recording_id: number; medium_no: number; position: number; display_title: string | null }[];
     };
     sequence: number;
     published: Record<string, unknown> | null;
@@ -57,7 +58,10 @@ export default function CatalogShow({
                 onSubmit={(event) => {
                     event.preventDefault();
                     form.patch(base + '/' + id, {
-                        onSuccess: () => form.reset('reason'),
+                        onSuccess: (page) => {
+                            form.setData('expected', Number(page.props.sequence));
+                            form.reset('reason');
+                        },
                     });
                 }}
             >
@@ -101,20 +105,13 @@ export default function CatalogShow({
                     </>
                 )}
             </form>
-            <section className="grid gap-3 rounded-lg border p-4">
-                <h2 className="font-medium">Relationships</h2>
-                {(['aliases', 'billing', 'tracks'] as const).map(
-                    (key) =>
-                        working[key] && (
-                            <div key={key}>
-                                <h3 className="text-sm font-medium">{key}</h3>
-                                <p className="text-sm text-muted-foreground">
-                                    {working[key].length} working rows
-                                </p>
-                            </div>
-                        ),
-                )}
-            </section>
+            <RelationshipEditor
+                key={type + ':' + id + ':' + sequence}
+                base={base + '/' + id + '/relationships/'}
+                working={working}
+                sequence={sequence}
+                canEdit={canEdit}
+            />
             <section className="grid gap-2 rounded-lg border p-4">
                 <h2 className="font-medium">Eligible published snapshot</h2>
                 {published ? (

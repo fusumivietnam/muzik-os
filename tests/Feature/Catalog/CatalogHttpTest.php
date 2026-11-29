@@ -1,0 +1,51 @@
+<?php
+
+namespace Tests\Feature\Catalog;
+
+use App\Models\Artist;
+use App\Models\Release;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+class CatalogHttpTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_adm_07_internal_catalog_authorization_and_metadata(): void
+    {
+        $this->get('/admin/catalog')->assertRedirect(route('login'));
+        $this->actingAs(User::factory()->create())->get('/admin/catalog')->assertForbidden();
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+        $this->actingAs($reviewer)->get('/admin/catalog')->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('catalog/index')->where('canEdit', false));
+        $this->post('/admin/catalog/artists', ['metadata' => ['display_name' => 'Synthetic'], 'reason' => 'Test'])->assertForbidden();
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $this->actingAs($editor)->post('/admin/catalog/artists', ['metadata' => ['display_name' => 'Synthetic artist'], 'reason' => 'Test'])->assertRedirect();
+        $artist = Artist::query()->firstOrFail();
+        $url = '/admin/catalog/artists/'.$artist->id;
+        $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('catalog/show')->where('sequence', 1)->where('working.metadata.display_name', 'Synthetic artist'));
+        $this->patch($url, ['metadata' => ['display_name' => 'Synthetic updated'], 'expected' => 1, 'reason' => 'Test'])->assertRedirect();
+        $this->patchJson($url, ['metadata' => ['display_name' => 'Stale'], 'expected' => 1, 'reason' => 'Test'])->assertConflict();
+        $this->assertSame('Synthetic updated', $artist->fresh()->display_name);
+    }
+
+    public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $artist = Artist::factory()->create();
+        $release = Release::factory()->create();
+        $url = '/admin/catalog/artists/'.$artist->id.'/relationships/alias';
+        $this->actingAs($editor)->post($url, ['expected' => 0, 'reason' => 'Test', 'name' => 'Synthetic alias'])->assertRedirect();
+        $this->postJson($url, ['expected' => 0, 'reason' => 'Test', 'name' => 'Stale'])->assertConflict();
+        $this->postJson($url, ['expected' => 1, 'reason' => 'Test', 'name' => 'Synthetic alias'])->assertUnprocessable();
+        $this->assertSame(1, $artist->aliases()->count());
+        $this->postJson('/admin/catalog/releases/'.$release->id.'/relationships/alias', ['expected' => 0, 'reason' => 'Test', 'name' => 'Wrong target'])->assertNotFound();
+        $billing = '/admin/catalog/releases/'.$release->id.'/relationships/billing';
+        $this->postJson($billing, ['expected' => 0, 'reason' => 'Test', 'artist_id' => $artist->id, 'position' => 0])->assertUnprocessable();
+        $this->post($billing, ['expected' => 0, 'reason' => 'Test', 'artist_id' => $artist->id, 'position' => 1])->assertRedirect();
+        $this->assertSame(1, $release->artists()->count());
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->postJson($billing, ['expected' => 1, 'reason' => 'Test', 'artist_id' => $artist->id, 'position' => 2])->assertForbidden();
+    }
+}
