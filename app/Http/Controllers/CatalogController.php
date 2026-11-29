@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Artist;
 use App\Models\CatalogMutationEvent;
 use App\Models\Credit;
+use App\Models\CreditRole;
 use App\Models\MetadataClaim;
 use App\Models\Recording;
 use App\Models\RelationshipClaim;
@@ -69,6 +70,7 @@ class CatalogController extends Controller
                     ->limit(25)
                     ->get(['sequence', 'actor_id', 'action', 'reason', 'occurred_at']),
                 'assertions' => $this->assertions($entity),
+                'creditRoles' => ! $entity instanceof Artist && Gate::allows('catalog.edit') ? CreditRole::query()->orderBy('label')->get(['id', 'label']) : [],
                 'sources' => Gate::allows('catalog.edit') ? Source::query()->orderBy('id')->limit(100)->get(['id', 'title']) : [],
                 'published' => $this->publication->eligibleProjection($entity),
                 'canEdit' => Gate::allows('catalog.edit'),

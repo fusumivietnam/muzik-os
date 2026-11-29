@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Artist;
+use App\Models\CreditRole;
 use App\Models\MetadataClaim;
 use App\Models\Release;
 use App\Models\Source;
@@ -91,6 +92,31 @@ class CatalogHttpTest extends TestCase
             ->where('assertions.1.type', 'relationship'));
         $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get('/admin/catalog/artists/'.$other->id)
             ->assertInertia(fn (Assert $page) => $page->has('assertions', 0)->has('sources', 0));
+    }
+
+    public function test_adm_07_credit_and_partial_date_commands(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $artist = Artist::factory()->create();
+        $release = Release::factory()->create();
+        $role = CreditRole::factory()->create();
+        $url = '/admin/catalog/releases/'.$release->id;
+        $base = $url.'/provenance/';
+        $this->actingAs($editor)->get($url)->assertInertia(fn (Assert $page) => $page
+            ->has('creditRoles', 1)->where('creditRoles.0.id', $role->id));
+        $this->postJson($base.'credit', ['artist_id' => $artist->id, 'credit_role_id' => $role->id, 'expected' => 0, 'reason' => 'Synthetic credit'])->assertRedirect();
+        $date = ['field' => 'release_date', 'value' => ['year' => '2020', 'month' => '2', 'day' => null], 'expected' => 1, 'reason' => 'Synthetic partial date'];
+        $this->postJson($base.'metadata-claim', $date)->assertRedirect();
+        $this->postJson($base.'metadata-claim', array_replace($date, ['expected' => 2, 'value' => ['year' => 2020, 'month' => 2, 'day' => 30]]))->assertUnprocessable();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('sequence', 2)
+            ->where('assertions.0.value.year', 2020)
+            ->where('assertions.0.value.month', 2)
+            ->where('assertions.0.value.day', null)
+            ->where('assertions.1.type', 'credit')
+            ->where('assertions.1.value.credit_role_id', $role->id));
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get($url)
+            ->assertInertia(fn (Assert $page) => $page->has('creditRoles', 0)->where('canEdit', false));
     }
 
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void

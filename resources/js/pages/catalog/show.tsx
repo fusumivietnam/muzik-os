@@ -3,6 +3,9 @@ import AssertionsPanel, {
     type Assertion,
     type SourceOption,
 } from '@/components/catalog/assertions-panel';
+import ClaimCreator, {
+    type CreditRoleOption,
+} from '@/components/catalog/claim-creator';
 import RelationshipEditor from '@/components/catalog/relationship-editor';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -34,6 +37,7 @@ type Props = {
         occurred_at: string;
     }[];
     assertions: Assertion[];
+    creditRoles: CreditRoleOption[];
     sources: SourceOption[];
     published: Record<string, unknown> | null;
     canEdit: boolean;
@@ -46,6 +50,7 @@ export default function CatalogShow({
     sequence,
     history,
     assertions,
+    creditRoles,
     sources,
     published,
     canEdit,
@@ -137,6 +142,15 @@ export default function CatalogShow({
                 sequence={sequence}
                 canEdit={canEdit}
             />
+            {canEdit && (
+                <ClaimCreator
+                    key={'claims:' + type + ':' + id + ':' + sequence}
+                    base={base + '/' + id + '/provenance/'}
+                    type={type}
+                    sequence={sequence}
+                    creditRoles={creditRoles}
+                />
+            )}
             <AssertionsPanel
                 key={'assertions:' + type + ':' + id + ':' + sequence}
                 base={base + '/' + id + '/provenance/'}
