@@ -108,13 +108,18 @@ class CatalogHttpTest extends TestCase
         $date = ['field' => 'release_date', 'value' => ['year' => '2020', 'month' => '2', 'day' => null], 'expected' => 1, 'reason' => 'Synthetic partial date'];
         $this->postJson($base.'metadata-claim', $date)->assertRedirect();
         $this->postJson($base.'metadata-claim', array_replace($date, ['expected' => 2, 'value' => ['year' => 2020, 'month' => 2, 'day' => 30]]))->assertUnprocessable();
+        $this->postJson($base.'metadata-claim', array_replace($date, ['expected' => 2, 'value' => ['year' => 2020, 'month' => null, 'day' => 1]]))->assertUnprocessable();
+        $this->postJson($base.'metadata-claim', array_replace($date, ['expected' => 2, 'value' => ['year' => '2021', 'month' => null, 'day' => null]]))->assertRedirect();
         $this->get($url)->assertInertia(fn (Assert $page) => $page
-            ->where('sequence', 2)
+            ->where('sequence', 3)
             ->where('assertions.0.value.year', 2020)
             ->where('assertions.0.value.month', 2)
-            ->where('assertions.0.value.day', null)
-            ->where('assertions.1.type', 'credit')
-            ->where('assertions.1.value.credit_role_id', $role->id));
+            ->missing('assertions.0.value.day')
+            ->where('assertions.1.value.year', 2021)
+            ->missing('assertions.1.value.month')
+            ->missing('assertions.1.value.day')
+            ->where('assertions.2.type', 'credit')
+            ->where('assertions.2.value.credit_role_id', $role->id));
         $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get($url)
             ->assertInertia(fn (Assert $page) => $page->has('creditRoles', 0)->where('canEdit', false));
     }

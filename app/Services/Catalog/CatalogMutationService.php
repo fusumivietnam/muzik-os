@@ -317,7 +317,14 @@ class CatalogMutationService
             $this->rule(in_array($field, $fields, true), 'field', 'Invalid assertion field.');
             if ($field === 'release_date') {
                 $this->rule(is_array($value) && array_diff(array_keys($value), ['year', 'month', 'day']) === [] && isset($value['year']), 'value', 'Invalid date assertion.');
-                $this->metadata('releases', ['title' => 'Validation', 'release_year' => $value['year'], 'release_month' => $value['month'] ?? null, 'release_day' => $value['day'] ?? null]);
+                $date = $this->metadata('releases', ['title' => 'Validation', 'release_year' => $value['year'], 'release_month' => $value['month'] ?? null, 'release_day' => $value['day'] ?? null]);
+                $value = ['year' => (int) $date['release_year']];
+                if ($date['release_month'] !== null) {
+                    $value['month'] = (int) $date['release_month'];
+                }
+                if ($date['release_day'] !== null) {
+                    $value['day'] = (int) $date['release_day'];
+                }
             } elseif ($field === 'duration_ms') {
                 $this->rule(is_int($value) && $value > 0 && $value <= 2147483647, 'value', 'Invalid duration.');
             } else {
