@@ -13,6 +13,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{type}/{id}', [CatalogController::class, 'show'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('catalog.show');
         Route::post('/{type}', [CatalogController::class, 'store'])->whereIn('type', ['artists', 'releases', 'recordings'])->name('catalog.store');
         Route::patch('/{type}/{id}', [CatalogController::class, 'update'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('catalog.update');
+        Route::post('/{type}/{id}/relationships/{command}', [CatalogController::class, 'relationship'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->whereIn('command', ['alias', 'billing', 'track', 'billing-order', 'track-order'])->name('catalog.relationship');
     });
 });
 
