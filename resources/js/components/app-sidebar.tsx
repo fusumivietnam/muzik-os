@@ -40,7 +40,10 @@ const footerNavItems: NavItem[] = [
 export function AppSidebar() {
     const { canViewCatalog } = usePage<{ canViewCatalog: boolean }>().props;
     const items = canViewCatalog
-        ? [...mainNavItems, { title: 'Catalog', href: '/admin/catalog', icon: Library }]
+        ? [
+              ...mainNavItems,
+              { title: 'Catalog', href: '/admin/catalog', icon: Library },
+          ]
         : mainNavItems;
 
     return (

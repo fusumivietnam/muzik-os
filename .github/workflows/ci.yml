@@ -103,12 +103,6 @@ jobs:
         id: catalog
         run: php artisan test tests/Feature/Catalog
 
-      - name: Temporary frontend formatter diagnostic
-        run: |
-          npx --no-install vp check --fix
-          git diff -- resources/js/components/app-sidebar.tsx resources/js/pages/catalog/index.tsx resources/js/pages/catalog/show.tsx
-          git diff --exit-code -- resources/js
-
       - name: Run upstream CI checks
         id: regression
         run: composer ci:check
