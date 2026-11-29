@@ -3,7 +3,9 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Artist;
+use App\Models\MetadataClaim;
 use App\Models\Release;
+use App\Models\Source;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -50,6 +52,36 @@ class CatalogHttpTest extends TestCase
                 ->missing('history.0.before_snapshot')
                 ->missing('history.0.after_snapshot'));
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
+    }
+
+    public function test_adm_07_provenance_commands_are_authorized_and_target_scoped(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $artist = Artist::factory()->create();
+        $other = Artist::factory()->create();
+        $source = Source::factory()->create();
+        $base = '/admin/catalog/artists/'.$artist->id.'/provenance/';
+        $input = ['field' => 'display_name', 'value' => 'Synthetic assertion', 'expected' => 0, 'reason' => 'Test'];
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->postJson($base.'metadata-claim', $input)->assertForbidden();
+        $this->actingAs($editor)->postJson($base.'metadata-claim', $input)->assertRedirect();
+        $this->postJson($base.'metadata-claim', $input)->assertConflict();
+        $claim = MetadataClaim::query()->firstOrFail();
+        $this->assertSame('Synthetic assertion', $claim->asserted_value);
+        $evidence = ['claim_type' => 'metadata', 'claim_id' => $claim->id, 'source_id' => $source->id, 'locator' => 'Synthetic entry', 'stance' => 'supports', 'expected' => 0, 'reason' => 'Test'];
+        $this->postJson('/admin/catalog/artists/'.$other->id.'/provenance/evidence', $evidence)->assertUnprocessable();
+        $this->postJson($base.'evidence', $evidence)->assertConflict();
+        $this->postJson($base.'evidence', array_replace($evidence, ['expected' => 1]))->assertRedirect();
+        $this->assertSame(1, $claim->evidence()->count());
+        $this->assertSame('supported', $claim->evidenceSummary());
+        $this->assertSame(0, $claim->verifications()->count());
+
+        $this->post('/admin/catalog/artists/'.$artist->id.'/relationships/alias', ['expected' => 2, 'reason' => 'Test', 'name' => 'Synthetic alias'])->assertRedirect();
+        $alias = $artist->aliases()->firstOrFail();
+        $relationship = ['kind' => 'alias', 'artist_alias_id' => $alias->id, 'asserted_alias' => $alias->name, 'expected' => 3, 'reason' => 'Test'];
+        $this->postJson($base.'relationship-claim', $relationship)->assertRedirect();
+        $this->postJson($base.'relationship-claim', array_replace($relationship, ['expected' => 4]))->assertUnprocessable();
+        $this->postJson('/admin/catalog/artists/'.$other->id.'/provenance/relationship-claim', array_replace($relationship, ['expected' => 0]))->assertUnprocessable();
+        $this->get('/admin/catalog/artists/'.$artist->id)->assertInertia(fn (Assert $page) => $page->where('sequence', 4));
     }
 
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void

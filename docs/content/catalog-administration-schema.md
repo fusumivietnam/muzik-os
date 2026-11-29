@@ -1,6 +1,6 @@
-# Catalog Administration & Relationship Provenance — proposal
+# Catalog Administration & Relationship Provenance
 
-Status: owner approved specification and UI concept preparation only. Issue #11. Depends on merged #10 and main CI success. MUS-01–05/08/10; BR-01/02/03/05/06/07; AT-01/02/04/05/10. No migration, UI code, actual role grants, real data, public routes, preview or deployment authorized here.
+Status: schema and Starter Native Admin UI concept approved for implementation by owner on 2026-11-29 (Issue #11). Implementation in draft PR #12; acceptance is separate. Depends on merged #10 and main CI success. MUS-01–05/08/10; BR-01/02/03/05/06/07; AT-01/02/04/05/10. No actual role grants, source-rights grants, real data, public routes, preview or deployment authorized here.
 
 ## Outcome and boundaries
 
@@ -74,7 +74,7 @@ Use existing resources/js/layouts/app-layout.tsx (AppSidebarLayout) and resource
 - Credits and Evidence: inspect existing credit/role and scalar/relationship assertions, source title/locator/stance, competing claims; create evidence only via allowed command; role vocabulary management and source creation deferred. Review queue/detail: select exact claim, show snapshot/current values, reason, accept/reject verification; entity manifest submit/accept/reject separate from publish/withdraw, stale/rights/dependency blocked state. Owner rights recording via existing service only if separately authorized; no real approvals. History lists actor, timestamp, reason and change summary with restricted access.
 - Responsive: 1440/390/320 CSS px; native sidebar collapse/drawer, single-column forms on mobile, wrap long Vietnamese names, tables horizontally scroll with accessible labels or stacked rows, keyboard focus, logical tab order, semantic labels, no color-only statuses. Confirm publish/withdraw and handle 403/409/422 without leaking private data. Light/dark/system. No external links fetched. Human review on integrated implementation with synthetic fixtures; Playwright baseline only after acceptance.
 
-## Acceptance proposal — ADM-01–08 (not executed)
+## Acceptance criteria — ADM-01–08
 
 - ADM-01: guest/unverified/unassigned denied all internal endpoints; editor can create/edit but cannot verify/publish/rights; reviewer/publisher read-only working catalog; owner explicit commands; profile tampering blocked; no public registration.
 - ADM-02: create distinct same-name Artists, reuse Recording across Releases, partial dates preserved; invalid/unknown fields rejected; no automatic metadata claim, duplicate merge or deletion. All mutations audit actor/reason and typed before/after.
@@ -85,6 +85,6 @@ Use existing resources/js/layouts/app-layout.tsx (AppSidebarLayout) and resource
 - ADM-07: internal index/detail/form/review capabilities tested via Inertia response/HTTP, pagination and validation, no dead navigation, no real source/role provisioning, no network calls, no default data seed.
 - ADM-08: actual integrated Starter Native visual review desktop/mobile light/dark/system, keyboard order/focus, long names, empty/error/409 states, no new design tokens or independent prototype. Human acceptance required; automated tests not visual acceptance. No preview/deploy without approval.
 
-## Decisions for owner approval
+## Approved decisions
 
-Two new tables (19 total music-domain tables) and three-way evidence/verification XOR extension; append-only relationship assertions and mutation events; no destructive relationship deletion; existing source selection only; v2 manifest completeness and eligible dependency rules; shared transaction lock and sequence-based optimistic concurrency; internal Starter Native screen concept and ADM-01–08. Implementation may proceed only on explicit schema + UI concept approval. No actual source-rights grant, account provisioning, public catalog, real data or deployment.
+Two new tables (19 total music-domain tables) and three-way evidence/verification XOR extension; append-only relationship assertions and mutation events; no destructive relationship deletion; existing source selection only; v2 manifest completeness and eligible dependency rules; shared transaction lock and sequence-based optimistic concurrency; internal Starter Native screen concept and ADM-01–08. Owner explicitly approved implementation of these decisions on 2026-11-29; human acceptance remains outstanding. No actual source-rights grant, account provisioning, public catalog, real data or deployment.

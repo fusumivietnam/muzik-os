@@ -4,8 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Models\Artist;
 use App\Models\CatalogMutationEvent;
+use App\Models\Credit;
+use App\Models\MetadataClaim;
 use App\Models\Recording;
+use App\Models\RelationshipClaim;
 use App\Models\Release;
+use App\Models\Source;
 use App\Models\User;
 use App\Services\Catalog\CatalogConflict;
 use App\Services\Catalog\CatalogMutationService;
@@ -91,6 +95,71 @@ class CatalogController extends Controller
             $this->mutations->update($user, $this->mutations->find($type, $id), (int) $input['expected'], $input['metadata'], $input['reason']);
         } catch (CatalogConflict $error) {
             abort(409, $error->getMessage());
+        }
+
+        return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
+    }
+
+    public function provenance(Request $request, string $type, int $id, string $command): RedirectResponse
+    {
+        Gate::authorize('catalog.edit');
+        $common = $request->validate(['expected' => 'required|integer|min:0', 'reason' => 'required|string|max:4000']);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+        $entity = $this->mutations->find($type, $id);
+        $expected = (int) $common['expected'];
+        $reason = $common['reason'];
+
+        try {
+            switch ($command) {
+                case 'metadata-claim':
+                    $data = $request->validate(['field' => 'required|string|max:32', 'value' => 'required']);
+                    $value = $data['value'];
+                    if ($data['field'] === 'duration_ms') {
+                        $value = (int) $request->validate(['value' => 'required|integer|min:1|max:2147483647'])['value'];
+                    }
+                    if ($data['field'] === 'release_date') {
+                        $date = $request->validate(['value' => 'required|array:year,month,day', 'value.year' => 'required|integer|min:1|max:9999', 'value.month' => 'nullable|integer|min:1|max:12', 'value.day' => 'nullable|integer|min:1|max:31'])['value'];
+                        $value = array_map(fn ($part) => $part === null ? null : (int) $part, $date);
+                    }
+                    $this->mutations->addMetadataClaim($user, $entity, $expected, $data['field'], $value, $reason);
+                    break;
+                case 'credit':
+                    abort_if($entity instanceof Artist, 404);
+                    $data = $request->validate(['artist_id' => 'required|integer|min:1|exists:artists,id', 'credit_role_id' => 'required|integer|min:1|exists:credit_roles,id']);
+                    $this->mutations->addCredit($user, $entity, $expected, (int) $data['artist_id'], (int) $data['credit_role_id'], $reason);
+                    break;
+                case 'relationship-claim':
+                    $kind = $request->validate(['kind' => 'required|in:alias,release_billing,recording_billing,track_placement'])['kind'];
+                    $rules = match ($kind) {
+                        'alias' => ['artist_alias_id' => 'required|integer|min:1', 'asserted_alias' => 'required|string|max:255'],
+                        'release_billing', 'recording_billing' => ['billed_artist_id' => 'required|integer|min:1', 'asserted_position' => 'required|integer|min:1|max:2147483647'],
+                        'track_placement' => ['track_id' => 'required|integer|min:1', 'asserted_recording_id' => 'required|integer|min:1|exists:recordings,id', 'asserted_medium_no' => 'required|integer|min:1|max:2147483647', 'asserted_position' => 'required|integer|min:1|max:2147483647', 'asserted_display_title' => 'nullable|string|max:255'],
+                    };
+                    $data = $request->validate($rules);
+                    $this->mutations->addRelationshipClaim($user, $entity, $expected, ['kind' => $kind] + $data, $reason);
+                    break;
+                case 'evidence':
+                    $data = $request->validate(['claim_type' => 'required|in:metadata,relationship,credit', 'claim_id' => 'required|integer|min:1', 'source_id' => 'required|integer|min:1|exists:sources,id', 'locator' => 'required|string|max:512', 'stance' => 'required|in:supports,disputes,mentions']);
+                    $claim = match ($data['claim_type']) {
+                        'metadata' => MetadataClaim::query()->findOrFail($data['claim_id']),
+                        'relationship' => RelationshipClaim::query()->findOrFail($data['claim_id']),
+                        'credit' => Credit::query()->findOrFail($data['claim_id']),
+                    };
+                    $source = Source::query()->findOrFail($data['source_id']);
+                    $this->mutations->addEvidence($user, $entity, $expected, $claim, $source, $data['locator'], $data['stance'], $reason);
+                    break;
+                default:
+                    abort(404);
+            }
+        } catch (CatalogConflict $error) {
+            abort(409, $error->getMessage());
+        } catch (QueryException $error) {
+            if (in_array($error->errorInfo[0] ?? null, ['23505', '23514', '23503'], true)) {
+                throw ValidationException::withMessages(['provenance' => 'Assertion or evidence conflicts with existing catalog data.']);
+            }
+
+            throw $error;
         }
 
         return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
