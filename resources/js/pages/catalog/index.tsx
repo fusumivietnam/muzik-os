@@ -65,7 +65,8 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                                     data.name,
                             },
                             reason: data.reason,
-                        })).post(base);
+                        }));
+                        form.post(base);
                     }}
                 >
                     <h2 className="font-medium">Create working record</h2>
