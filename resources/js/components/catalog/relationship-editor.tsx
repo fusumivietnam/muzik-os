@@ -22,7 +22,12 @@ type Props = {
     sequence: number;
     canEdit: boolean;
 };
-type Field = { name: string; label: string; numeric?: boolean; optional?: boolean };
+type Field = {
+    name: string;
+    label: string;
+    numeric?: boolean;
+    optional?: boolean;
+};
 
 function AddRelationship({
     base,
@@ -110,7 +115,9 @@ function OrderEditor({
                 }
             }}
         >
-            <h3 className="font-medium">Reorder {command === 'track-order' ? 'tracks' : 'billing'}</h3>
+            <h3 className="font-medium">
+                Reorder {command === 'track-order' ? 'tracks' : 'billing'}
+            </h3>
             {form.data.rows.map((row, index) => (
                 <div className="grid gap-2 sm:grid-cols-3" key={row.id}>
                     <span className="self-center text-sm">#{row.id}</span>
@@ -127,7 +134,19 @@ function OrderEditor({
                                 value={row.medium_no}
                                 onChange={(event) => {
                                     setConfirmed(false);
-                                    form.setData('rows', form.data.rows.map((item, i) => i === index ? { ...item, medium_no: Number(event.target.value) } : item));
+                                    form.setData(
+                                        'rows',
+                                        form.data.rows.map((item, i) =>
+                                            i === index
+                                                ? {
+                                                      ...item,
+                                                      medium_no: Number(
+                                                          event.target.value,
+                                                      ),
+                                                  }
+                                                : item,
+                                        ),
+                                    );
                                 }}
                             />
                         </div>
@@ -144,7 +163,19 @@ function OrderEditor({
                             value={row.position}
                             onChange={(event) => {
                                 setConfirmed(false);
-                                form.setData('rows', form.data.rows.map((item, i) => i === index ? { ...item, position: Number(event.target.value) } : item));
+                                form.setData(
+                                    'rows',
+                                    form.data.rows.map((item, i) =>
+                                        i === index
+                                            ? {
+                                                  ...item,
+                                                  position: Number(
+                                                      event.target.value,
+                                                  ),
+                                              }
+                                            : item,
+                                    ),
+                                );
                             }}
                         />
                     </div>
@@ -159,7 +190,11 @@ function OrderEditor({
                 onChange={(event) => form.setData('reason', event.target.value)}
             />
             <label className="flex items-center gap-2 text-sm">
-                <input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
+                <input
+                    type="checkbox"
+                    checked={confirmed}
+                    onChange={(event) => setConfirmed(event.target.checked)}
+                />
                 Confirm complete working order
             </label>
             {Object.entries(form.errors).map(([key, message]) => (
@@ -172,21 +207,36 @@ function OrderEditor({
     );
 }
 
-export default function RelationshipEditor({ base, working, sequence, canEdit }: Props) {
+export default function RelationshipEditor({
+    base,
+    working,
+    sequence,
+    canEdit,
+}: Props) {
     return (
         <section className="grid gap-4 rounded-lg border p-4">
             <h2 className="font-medium">Relationships</h2>
             <p className="text-sm text-muted-foreground">
-                Working relationships only. Each assertion requires separate evidence and review.
+                Working relationships only. Each assertion requires separate
+                evidence and review.
             </p>
             {working.aliases && (
                 <>
                     <h3 className="font-medium">Aliases</h3>
                     {working.aliases.length === 0 && <p>No aliases.</p>}
                     {working.aliases.map((alias) => (
-                        <p className="break-words text-sm" key={alias.id}>#{alias.id} · {alias.name}</p>
+                        <p className="text-sm break-words" key={alias.id}>
+                            #{alias.id} · {alias.name}
+                        </p>
                     ))}
-                    {canEdit && <AddRelationship base={base} sequence={sequence} command="alias" fields={[{ name: 'name', label: 'Alias spelling' }]} />}
+                    {canEdit && (
+                        <AddRelationship
+                            base={base}
+                            sequence={sequence}
+                            command="alias"
+                            fields={[{ name: 'name', label: 'Alias spelling' }]}
+                        />
+                    )}
                 </>
             )}
             {working.billing && (
@@ -194,15 +244,50 @@ export default function RelationshipEditor({ base, working, sequence, canEdit }:
                     <h3 className="font-medium">Artist billing</h3>
                     {working.billing.length === 0 && <p>No billed artists.</p>}
                     {working.billing.map((row) => (
-                        <Link className="text-sm underline" key={row.artist_id} href={'/admin/catalog/artists/' + row.artist_id}>
+                        <Link
+                            className="text-sm underline"
+                            key={row.artist_id}
+                            href={'/admin/catalog/artists/' + row.artist_id}
+                        >
                             {row.position}. Artist #{row.artist_id}
                         </Link>
                     ))}
                     {canEdit && (
                         <>
-                            <Link className="text-sm underline" href="/admin/catalog/artists">Find existing artist ID</Link>
-                            <AddRelationship base={base} sequence={sequence} command="billing" fields={[{ name: 'artist_id', label: 'Existing artist ID', numeric: true }, { name: 'position', label: 'Position', numeric: true }]} />
-                            {working.billing.length > 0 && <OrderEditor base={base} sequence={sequence} command="billing-order" rows={working.billing.map((row) => ({ id: row.artist_id, position: row.position }))} />}
+                            <Link
+                                className="text-sm underline"
+                                href="/admin/catalog/artists"
+                            >
+                                Find existing artist ID
+                            </Link>
+                            <AddRelationship
+                                base={base}
+                                sequence={sequence}
+                                command="billing"
+                                fields={[
+                                    {
+                                        name: 'artist_id',
+                                        label: 'Existing artist ID',
+                                        numeric: true,
+                                    },
+                                    {
+                                        name: 'position',
+                                        label: 'Position',
+                                        numeric: true,
+                                    },
+                                ]}
+                            />
+                            {working.billing.length > 0 && (
+                                <OrderEditor
+                                    base={base}
+                                    sequence={sequence}
+                                    command="billing-order"
+                                    rows={working.billing.map((row) => ({
+                                        id: row.artist_id,
+                                        position: row.position,
+                                    }))}
+                                />
+                            )}
                         </>
                     )}
                 </>
@@ -213,15 +298,77 @@ export default function RelationshipEditor({ base, working, sequence, canEdit }:
                     {working.tracks.length === 0 && <p>No tracks.</p>}
                     {working.tracks.map((track) => (
                         <div className="grid gap-1 text-sm" key={track.id}>
-                            <p className="break-words">Medium {track.medium_no} · Track {track.position} · Placement #{track.id}{track.display_title ? ' · ' + track.display_title : ''}</p>
-                            <Link className="underline" href={'/admin/catalog/recordings/' + track.recording_id}>Recording #{track.recording_id}</Link>
+                            <p className="break-words">
+                                Medium {track.medium_no} · Track{' '}
+                                {track.position} · Placement #{track.id}
+                                {track.display_title
+                                    ? ' · ' + track.display_title
+                                    : ''}
+                            </p>
+                            <Link
+                                className="underline"
+                                href={
+                                    '/admin/catalog/recordings/' +
+                                    track.recording_id
+                                }
+                            >
+                                Recording #{track.recording_id}
+                            </Link>
                         </div>
                     ))}
                     {canEdit && (
                         <>
-                            <Link className="text-sm underline" href="/admin/catalog/recordings">Find existing recording ID</Link>
-                            <AddRelationship base={base} sequence={sequence} command="track" fields={[{ name: 'track_id', label: 'Existing placement ID (blank to add)', numeric: true, optional: true }, { name: 'recording_id', label: 'Existing recording ID', numeric: true }, { name: 'medium_no', label: 'Medium', numeric: true }, { name: 'position', label: 'Position', numeric: true }, { name: 'display_title', label: 'Display title', optional: true }]} />
-                            {working.tracks.length > 0 && <OrderEditor base={base} sequence={sequence} command="track-order" rows={working.tracks.map((row) => ({ id: row.id, medium_no: row.medium_no, position: row.position }))} />}
+                            <Link
+                                className="text-sm underline"
+                                href="/admin/catalog/recordings"
+                            >
+                                Find existing recording ID
+                            </Link>
+                            <AddRelationship
+                                base={base}
+                                sequence={sequence}
+                                command="track"
+                                fields={[
+                                    {
+                                        name: 'track_id',
+                                        label: 'Existing placement ID (blank to add)',
+                                        numeric: true,
+                                        optional: true,
+                                    },
+                                    {
+                                        name: 'recording_id',
+                                        label: 'Existing recording ID',
+                                        numeric: true,
+                                    },
+                                    {
+                                        name: 'medium_no',
+                                        label: 'Medium',
+                                        numeric: true,
+                                    },
+                                    {
+                                        name: 'position',
+                                        label: 'Position',
+                                        numeric: true,
+                                    },
+                                    {
+                                        name: 'display_title',
+                                        label: 'Display title',
+                                        optional: true,
+                                    },
+                                ]}
+                            />
+                            {working.tracks.length > 0 && (
+                                <OrderEditor
+                                    base={base}
+                                    sequence={sequence}
+                                    command="track-order"
+                                    rows={working.tracks.map((row) => ({
+                                        id: row.id,
+                                        medium_no: row.medium_no,
+                                        position: row.position,
+                                    }))}
+                                />
+                            )}
                         </>
                     )}
                 </>

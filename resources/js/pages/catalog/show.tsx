@@ -13,7 +13,13 @@ type Props = {
         metadata: Metadata;
         aliases?: { id: number; name: string }[];
         billing?: { artist_id: number; position: number }[];
-        tracks?: { id: number; recording_id: number; medium_no: number; position: number; display_title: string | null }[];
+        tracks?: {
+            id: number;
+            recording_id: number;
+            medium_no: number;
+            position: number;
+            display_title: string | null;
+        }[];
     };
     sequence: number;
     published: Record<string, unknown> | null;
@@ -59,7 +65,10 @@ export default function CatalogShow({
                     event.preventDefault();
                     form.patch(base + '/' + id, {
                         onSuccess: (page) => {
-                            form.setData('expected', Number(page.props.sequence));
+                            form.setData(
+                                'expected',
+                                Number(page.props.sequence),
+                            );
                             form.reset('reason');
                         },
                     });
