@@ -68,10 +68,53 @@ class CatalogController extends Controller
                     ->orderByDesc('sequence')
                     ->limit(25)
                     ->get(['sequence', 'actor_id', 'action', 'reason', 'occurred_at']),
+                'assertions' => $this->assertions($entity),
+                'sources' => Gate::allows('catalog.edit') ? Source::query()->orderBy('id')->limit(100)->get(['id', 'title']) : [],
                 'published' => $this->publication->eligibleProjection($entity),
                 'canEdit' => Gate::allows('catalog.edit'),
             ]);
         });
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function assertions(Artist|Release|Recording $entity): array
+    {
+        $metadata = MetadataClaim::query()->where($this->mutations->target($entity));
+        $relationships = RelationshipClaim::query();
+        if ($entity instanceof Artist) {
+            $relationships->whereIn('artist_alias_id', $entity->aliases()->select('id'));
+        } else {
+            $relationships->where($entity instanceof Release ? 'release_id' : 'recording_id', $entity->id);
+        }
+
+        $result = [];
+        foreach ($metadata->orderBy('id')->get() as $claim) {
+            $result[] = $this->assertionRow($claim, 'metadata', $claim->field, $claim->asserted_value);
+        }
+        foreach ($relationships->orderBy('id')->get() as $claim) {
+            $result[] = $this->assertionRow($claim, 'relationship', $claim->kind, $claim->only($claim->getFillable()));
+        }
+        if (! $entity instanceof Artist) {
+            foreach ($entity->credits()->orderBy('id')->get() as $claim) {
+                $result[] = $this->assertionRow($claim, 'credit', 'Credit', $claim->only(['artist_id', 'credit_role_id']));
+            }
+        }
+
+        return $result;
+    }
+
+    /** @return array<string, mixed> */
+    private function assertionRow(MetadataClaim|RelationshipClaim|Credit $claim, string $type, string $label, mixed $value): array
+    {
+        return [
+            'id' => $claim->id,
+            'type' => $type,
+            'label' => $label,
+            'value' => $value,
+            'evidence_status' => $claim->evidenceSummary(),
+            'evidence' => $claim->evidence()->with('source:id,title')->orderBy('id')->get(['id', 'source_id', 'locator', 'stance']),
+            'latest_decision' => $claim->verifications()->orderByDesc('id')->first(['id', 'decision'])?->decision,
+        ];
     }
 
     public function store(Request $request, string $type): RedirectResponse

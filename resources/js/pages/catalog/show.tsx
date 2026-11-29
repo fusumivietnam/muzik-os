@@ -1,4 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import AssertionsPanel from '@/components/catalog/assertions-panel';
+import type { Assertion, SourceOption } from '@/components/catalog/assertions-panel';
 import RelationshipEditor from '@/components/catalog/relationship-editor';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -29,6 +31,8 @@ type Props = {
         reason: string;
         occurred_at: string;
     }[];
+    assertions: Assertion[];
+    sources: SourceOption[];
     published: Record<string, unknown> | null;
     canEdit: boolean;
 };
@@ -39,6 +43,8 @@ export default function CatalogShow({
     working,
     sequence,
     history,
+    assertions,
+    sources,
     published,
     canEdit,
 }: Props) {
@@ -126,6 +132,14 @@ export default function CatalogShow({
                 key={type + ':' + id + ':' + sequence}
                 base={base + '/' + id + '/relationships/'}
                 working={working}
+                sequence={sequence}
+                canEdit={canEdit}
+            />
+            <AssertionsPanel
+                key={type + ':' + id + ':' + sequence}
+                base={base + '/' + id + '/provenance/'}
+                assertions={assertions}
+                sources={sources}
                 sequence={sequence}
                 canEdit={canEdit}
             />

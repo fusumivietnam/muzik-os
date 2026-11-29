@@ -81,7 +81,16 @@ class CatalogHttpTest extends TestCase
         $this->postJson($base.'relationship-claim', $relationship)->assertRedirect();
         $this->postJson($base.'relationship-claim', array_replace($relationship, ['expected' => 4]))->assertUnprocessable();
         $this->postJson('/admin/catalog/artists/'.$other->id.'/provenance/relationship-claim', array_replace($relationship, ['expected' => 0]))->assertUnprocessable();
-        $this->get('/admin/catalog/artists/'.$artist->id)->assertInertia(fn (Assert $page) => $page->where('sequence', 4));
+        $this->get('/admin/catalog/artists/'.$artist->id)->assertInertia(fn (Assert $page) => $page->where('sequence', 4)
+            ->has('assertions', 2)
+            ->where('assertions.0.type', 'metadata')
+            ->where('assertions.0.evidence_status', 'supported')
+            ->where('assertions.0.latest_decision', null)
+            ->where('assertions.0.evidence.0.locator', 'Synthetic entry')
+            ->missing('assertions.0.evidence.0.source.reference_uri')
+            ->where('assertions.1.type', 'relationship'));
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get('/admin/catalog/artists/'.$other->id)
+            ->assertInertia(fn (Assert $page) => $page->has('assertions', 0)->has('sources', 0));
     }
 
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void
