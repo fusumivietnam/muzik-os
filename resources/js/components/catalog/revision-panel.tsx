@@ -130,7 +130,8 @@ function TransitionForm({
         expected_active_revision: active,
         reason: '',
     });
-    const requiresConfirmation = action === 'published' || action === 'withdrawn';
+    const requiresConfirmation =
+        action === 'published' || action === 'withdrawn';
     const submit = () =>
         form.post(base + '/' + revision.id + '/transition', {
             onSuccess: () => setConfirmOpen(false),
@@ -179,13 +180,17 @@ function TransitionForm({
                     <DialogContent>
                         <DialogHeader>
                             <DialogTitle>
-                                Confirm {action === 'published' ? 'publication' : 'withdrawal'}
+                                Confirm{' '}
+                                {action === 'published'
+                                    ? 'publication'
+                                    : 'withdrawal'}
                             </DialogTitle>
                             <DialogDescription>
                                 {action === 'published'
                                     ? 'This publishes the accepted immutable revision and replaces the active publication when applicable.'
                                     : 'This withdraws the active publication and removes its eligible projection.'}{' '}
-                                Your reason will be recorded in the revision history.
+                                Your reason will be recorded in the revision
+                                history.
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter>
@@ -196,11 +201,20 @@ function TransitionForm({
                             </DialogClose>
                             <Button
                                 type="button"
-                                variant={action === 'withdrawn' ? 'destructive' : 'default'}
-                                disabled={form.processing || !form.data.reason.trim()}
+                                variant={
+                                    action === 'withdrawn'
+                                        ? 'destructive'
+                                        : 'default'
+                                }
+                                disabled={
+                                    form.processing || !form.data.reason.trim()
+                                }
                                 onClick={submit}
                             >
-                                Confirm {action === 'published' ? 'publish' : 'withdraw'}
+                                Confirm{' '}
+                                {action === 'published'
+                                    ? 'publish'
+                                    : 'withdraw'}
                             </Button>
                         </DialogFooter>
                     </DialogContent>
