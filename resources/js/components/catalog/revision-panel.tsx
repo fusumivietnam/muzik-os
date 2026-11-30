@@ -1,8 +1,17 @@
 import { useForm } from '@inertiajs/react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { Assertion } from '@/components/catalog/assertions-panel';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogClose,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -114,12 +123,18 @@ function TransitionForm({
     active: number | null;
 }) {
     const prefix = useId();
+    const [confirmOpen, setConfirmOpen] = useState(false);
     const form = useForm({
         action,
         expected: revision.sequence,
         expected_active_revision: active,
         reason: '',
     });
+    const requiresConfirmation = action === 'published' || action === 'withdrawn';
+    const submit = () =>
+        form.post(base + '/' + revision.id + '/transition', {
+            onSuccess: () => setConfirmOpen(false),
+        });
     const labels: Record<string, string> = {
         submitted: 'Submit for review',
         accepted: 'Accept revision',
@@ -133,7 +148,11 @@ function TransitionForm({
             className="grid gap-2 border-t pt-3"
             onSubmit={(event) => {
                 event.preventDefault();
-                form.post(base + '/' + revision.id + '/transition');
+                if (requiresConfirmation) {
+                    setConfirmOpen(true);
+                    return;
+                }
+                submit();
             }}
         >
             <Label htmlFor={prefix}>{labels[action]} reason</Label>
@@ -155,6 +174,38 @@ function TransitionForm({
             <Button className="w-fit" disabled={form.processing}>
                 {labels[action]}
             </Button>
+            {requiresConfirmation && (
+                <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>
+                                Confirm {action === 'published' ? 'publication' : 'withdrawal'}
+                            </DialogTitle>
+                            <DialogDescription>
+                                {action === 'published'
+                                    ? 'This publishes the accepted immutable revision and replaces the active publication when applicable.'
+                                    : 'This withdraws the active publication and removes its eligible projection.'}{' '}
+                                Your reason will be recorded in the revision history.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <DialogClose asChild>
+                                <Button type="button" variant="outline">
+                                    Cancel
+                                </Button>
+                            </DialogClose>
+                            <Button
+                                type="button"
+                                variant={action === 'withdrawn' ? 'destructive' : 'default'}
+                                disabled={form.processing || !form.data.reason.trim()}
+                                onClick={submit}
+                            >
+                                Confirm {action === 'published' ? 'publish' : 'withdraw'}
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
+            )}
         </form>
     );
 }
