@@ -36,6 +36,23 @@ class CatalogHttpTest extends TestCase
         $this->assertSame('Synthetic updated', $artist->fresh()->display_name);
     }
 
+    public function test_adm_07_catalog_index_search_is_paginated_for_viewers(): void
+    {
+        Artist::factory()->count(26)->create(['display_name' => 'Synthetic paginated artist']);
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+
+        $this->actingAs($reviewer)
+            ->get('/admin/catalog/artists?q=Synthetic%20paginated')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('catalog/index')
+                ->where('q', 'Synthetic paginated')
+                ->where('records.total', 26)
+                ->where('records.per_page', 25)
+                ->has('records.data', 25)
+                ->where('records.data.0.name', 'Synthetic paginated artist'));
+    }
+
     public function test_adm_07_history_is_internal_and_target_scoped(): void
     {
         $editor = User::factory()->create(['catalog_role' => 'editor']);
