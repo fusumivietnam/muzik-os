@@ -50,7 +50,11 @@ function choices(type: string): Choice[] {
                 command: 'relationship-claim',
                 fixed: { kind: 'alias' },
                 fields: [
-                    { name: 'artist_alias_id', label: 'Alias ID', numeric: true },
+                    {
+                        name: 'artist_alias_id',
+                        label: 'Alias ID',
+                        numeric: true,
+                    },
                     { name: 'asserted_alias', label: 'Asserted spelling' },
                 ],
             },
@@ -92,7 +96,12 @@ function choices(type: string): Choice[] {
             fixed: { field: 'release_date' },
             fields: [
                 { name: 'year', label: 'Year', numeric: true },
-                { name: 'month', label: 'Month', numeric: true, optional: true },
+                {
+                    name: 'month',
+                    label: 'Month',
+                    numeric: true,
+                    optional: true,
+                },
                 { name: 'day', label: 'Day', numeric: true, optional: true },
             ],
         });
