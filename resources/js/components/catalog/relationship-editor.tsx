@@ -266,6 +266,20 @@ export default function RelationshipEditor({
     sequence,
     canEdit,
 }: Props) {
+    const trackGroups = (working.tracks ?? []).reduce<
+        { mediumNo: number; tracks: NonNullable<Working['tracks']> }[]
+    >((groups, track) => {
+        const group = groups.find((item) => item.mediumNo === track.medium_no);
+
+        if (group) {
+            group.tracks.push(track);
+        } else {
+            groups.push({ mediumNo: track.medium_no, tracks: [track] });
+        }
+
+        return groups;
+    }, []);
+
     return (
         <section className="grid gap-4 rounded-lg border p-4">
             <h2 className="font-medium">Relationships</h2>
@@ -349,24 +363,34 @@ export default function RelationshipEditor({
                 <>
                     <h3 className="font-medium">Tracklist</h3>
                     {working.tracks.length === 0 && <p>No tracks.</p>}
-                    {working.tracks.map((track) => (
-                        <div className="grid gap-1 text-sm" key={track.id}>
-                            <p className="break-words">
-                                Medium {track.medium_no} · Track{' '}
-                                {track.position} · Placement #{track.id}
-                                {track.display_title
-                                    ? ' · ' + track.display_title
-                                    : ''}
-                            </p>
-                            <Link
-                                className="underline"
-                                href={
-                                    '/admin/catalog/recordings/' +
-                                    track.recording_id
-                                }
-                            >
-                                Recording #{track.recording_id}
-                            </Link>
+                    {trackGroups.map((group) => (
+                        <div className="grid gap-2" key={group.mediumNo}>
+                            <h4 className="text-sm font-medium">
+                                Medium {group.mediumNo}
+                            </h4>
+                            {group.tracks.map((track) => (
+                                <div
+                                    className="grid gap-1 border-l pl-3 text-sm"
+                                    key={track.id}
+                                >
+                                    <p className="break-words">
+                                        Track {track.position} · Placement #
+                                        {track.id}
+                                        {track.display_title
+                                            ? ' · ' + track.display_title
+                                            : ''}
+                                    </p>
+                                    <Link
+                                        className="underline"
+                                        href={
+                                            '/admin/catalog/recordings/' +
+                                            track.recording_id
+                                        }
+                                    >
+                                        Recording #{track.recording_id}
+                                    </Link>
+                                </div>
+                            ))}
                         </div>
                     ))}
                     {canEdit && (
