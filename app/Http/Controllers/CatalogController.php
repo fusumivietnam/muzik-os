@@ -43,7 +43,12 @@ class CatalogController extends Controller
         };
         $field = $type === 'artists' ? 'display_name' : 'title';
         if ($q !== '') {
-            $query->where($field, 'ilike', '%'.$q.'%');
+            $query->where(function ($query) use ($field, $q) {
+                $query->where($field, 'ilike', '%'.$q.'%');
+                if (ctype_digit($q) && filter_var($q, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false) {
+                    $query->orWhere('id', (int) $q);
+                }
+            });
         }
 
         return Inertia::render('catalog/index', [

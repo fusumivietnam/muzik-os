@@ -44,7 +44,7 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                 }}
             >
                 <div className="grid flex-1 gap-2">
-                    <Label htmlFor="catalog-search">Search working names</Label>
+                    <Label htmlFor="catalog-search">Search working names or IDs</Label>
                     <Input
                         id="catalog-search"
                         value={query}

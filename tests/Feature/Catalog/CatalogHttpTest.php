@@ -54,6 +54,24 @@ class CatalogHttpTest extends TestCase
                 ->where('records.data.0.name', 'Synthetic paginated artist'));
     }
 
+    public function test_adm_07_catalog_index_accepts_stable_id_search(): void
+    {
+        $artist = Artist::factory()->create(['display_name' => 'Synthetic target']);
+        Artist::factory()->create(['display_name' => 'Synthetic other']);
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+
+        $this->actingAs($reviewer)
+            ->get('/admin/catalog/artists?q='.$artist->id)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('records.total', 1)
+                ->where('records.data.0.id', $artist->id));
+
+        $this->get('/admin/catalog/artists?q=999999999999999999999999999999')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('records.total', 0));
+    }
+
     public function test_adm_06_competing_editors_cannot_overwrite_a_committed_command(): void
     {
         $first = User::factory()->create(['catalog_role' => 'editor']);
