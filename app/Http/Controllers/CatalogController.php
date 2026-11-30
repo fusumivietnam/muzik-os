@@ -137,8 +137,8 @@ class CatalogController extends Controller
                 'payload' => $revision->payload,
                 'content_sha256' => $revision->content_sha256,
                 'verification_ids' => $revision->verifications()->orderBy('claim_verifications.id')->pluck('claim_verifications.id'),
-                'sequence' => $events->last()?->sequence ?? 0,
-                'status' => $events->last()?->action ?? 'draft',
+                'sequence' => $events->last()->sequence ?? 0,
+                'status' => $events->last()->action ?? 'draft',
                 'events' => $events,
             ];
         }
@@ -181,7 +181,7 @@ class CatalogController extends Controller
                 $expected = (int) $data['expected'];
                 $active = $data['expected_active_revision'] === null ? null : (int) $data['expected_active_revision'];
                 $latest = $record->events()->reorder('sequence', 'desc')->first();
-                if (($latest?->sequence ?? 0) !== $expected) {
+                if (($latest->sequence ?? 0) !== $expected) {
                     throw new CatalogConflict('Revision state changed. Refresh and review again.');
                 }
                 if ($data['action'] === 'published') {
