@@ -173,6 +173,47 @@ class CatalogAdministrationTest extends TestCase
         $this->assertSame(0, $claim->verifications()->count());
     }
 
+    public function test_adm_06_catalog_lock_serializes_independent_postgres_connections(): void
+    {
+        $connection = config('database.connections.pgsql');
+        $this->assertIsArray($connection);
+        config([
+            'database.connections.catalog_lock_a' => $connection,
+            'database.connections.catalog_lock_b' => $connection,
+        ]);
+        DB::purge('catalog_lock_a');
+        DB::purge('catalog_lock_b');
+        $first = DB::connection('catalog_lock_a');
+        $second = DB::connection('catalog_lock_b');
+
+        try {
+            $first->beginTransaction();
+            $first->select('SELECT pg_advisory_xact_lock(721901, 1)');
+            $second->beginTransaction();
+
+            $this->assertSame(
+                0,
+                (int) $second->selectOne('SELECT CASE WHEN pg_try_advisory_xact_lock(721901, 1) THEN 1 ELSE 0 END AS acquired')->acquired,
+            );
+
+            $first->rollBack();
+
+            $this->assertSame(
+                1,
+                (int) $second->selectOne('SELECT CASE WHEN pg_try_advisory_xact_lock(721901, 1) THEN 1 ELSE 0 END AS acquired')->acquired,
+            );
+        } finally {
+            if ($first->transactionLevel() > 0) {
+                $first->rollBack();
+            }
+            if ($second->transactionLevel() > 0) {
+                $second->rollBack();
+            }
+            DB::purge('catalog_lock_a');
+            DB::purge('catalog_lock_b');
+        }
+    }
+
     public function test_adm_05_and_06_v2_publication_isolated_from_working_order_and_dependencies(): void
     {
         $m = $this->mutations();
