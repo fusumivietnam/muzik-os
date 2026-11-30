@@ -7,6 +7,9 @@ import ClaimCreator, {
     type CreditRoleOption,
 } from '@/components/catalog/claim-creator';
 import RelationshipEditor from '@/components/catalog/relationship-editor';
+import RevisionPanel, {
+    type Revision,
+} from '@/components/catalog/revision-panel';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -42,6 +45,8 @@ type Props = {
     published: Record<string, unknown> | null;
     canEdit: boolean;
     canReview: boolean;
+    canPublish: boolean;
+    revisions: Revision[];
 };
 
 export default function CatalogShow({
@@ -56,6 +61,8 @@ export default function CatalogShow({
     published,
     canEdit,
     canReview,
+    canPublish,
+    revisions,
 }: Props) {
     const form = useForm({
         metadata: working.metadata,
@@ -162,6 +169,14 @@ export default function CatalogShow({
                 canEdit={canEdit}
                 canReview={canReview}
                 verificationUrl={base + '/' + id + '/verification'}
+            />
+            <RevisionPanel
+                base={base + '/' + id + '/revisions'}
+                assertions={assertions}
+                revisions={revisions}
+                canEdit={canEdit}
+                canReview={canReview}
+                canPublish={canPublish}
             />
             <section className="grid gap-2 rounded-lg border p-4">
                 <h2 className="font-medium">History</h2>
