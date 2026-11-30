@@ -104,6 +104,37 @@ function OrderEditor({
 }) {
     const form = useForm({ expected: sequence, rows, reason: '' });
     const [confirmed, setConfirmed] = useState(false);
+    const neighbor = (row: (typeof rows)[number], direction: -1 | 1) => {
+        const group = form.data.rows
+            .filter(
+                (item) =>
+                    row.medium_no === undefined ||
+                    item.medium_no === row.medium_no,
+            )
+            .sort((a, b) => a.position - b.position);
+        const index = group.findIndex((item) => item.id === row.id);
+
+        return group[index + direction];
+    };
+    const move = (row: (typeof rows)[number], direction: -1 | 1) => {
+        const adjacent = neighbor(row, direction);
+
+        if (!adjacent) {
+            return;
+        }
+
+        form.setData(
+            'rows',
+            form.data.rows.map((item) =>
+                item.id === row.id
+                    ? { ...item, position: adjacent.position }
+                    : item.id === adjacent.id
+                      ? { ...item, position: row.position }
+                      : item,
+            ),
+        );
+        setConfirmed(false);
+    };
 
     return (
         <form
@@ -178,6 +209,28 @@ function OrderEditor({
                                 );
                             }}
                         />
+                        <div className="flex flex-wrap gap-1">
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                aria-label={'Move #' + row.id + ' up'}
+                                disabled={!neighbor(row, -1)}
+                                onClick={() => move(row, -1)}
+                            >
+                                Move up
+                            </Button>
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                aria-label={'Move #' + row.id + ' down'}
+                                disabled={!neighbor(row, 1)}
+                                onClick={() => move(row, 1)}
+                            >
+                                Move down
+                            </Button>
+                        </div>
                     </div>
                 </div>
             ))}
