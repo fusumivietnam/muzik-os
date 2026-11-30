@@ -37,7 +37,8 @@ function DraftForm({ base, assertions }: Pick<Props, 'base' | 'assertions'>) {
         verification_ids: [],
     });
     const candidates = assertions.filter(
-        (row) => row.verification.current && row.verification.latest_id !== null,
+        (row) =>
+            row.verification.current && row.verification.latest_id !== null,
     );
 
     return (
@@ -223,7 +224,11 @@ export default function RevisionPanel({
                         {actions.map((action) => (
                             <TransitionForm
                                 key={
-                                    action + ':' + revision.sequence + ':' + activeId
+                                    action +
+                                    ':' +
+                                    revision.sequence +
+                                    ':' +
+                                    activeId
                                 }
                                 base={base}
                                 revision={revision}
