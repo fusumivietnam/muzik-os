@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Artist;
+use App\Models\CatalogMutationEvent;
 use App\Models\CatalogRevision;
 use App\Models\CreditRole;
 use App\Models\MetadataClaim;
@@ -51,6 +52,45 @@ class CatalogHttpTest extends TestCase
                 ->where('records.per_page', 25)
                 ->has('records.data', 25)
                 ->where('records.data.0.name', 'Synthetic paginated artist'));
+    }
+
+    public function test_adm_06_competing_editors_cannot_overwrite_a_committed_command(): void
+    {
+        $first = User::factory()->create(['catalog_role' => 'editor']);
+        $second = User::factory()->create(['catalog_role' => 'editor']);
+        $artist = Artist::factory()->create(['display_name' => 'Synthetic original']);
+        $url = '/admin/catalog/artists/'.$artist->id;
+
+        foreach ([$first, $second] as $editor) {
+            $this->actingAs($editor)->get($url)->assertInertia(fn (Assert $page) => $page
+                ->where('sequence', 0)
+                ->where('working.metadata.display_name', 'Synthetic original'));
+        }
+
+        $this->actingAs($first)->patchJson($url, [
+            'metadata' => ['display_name' => 'Synthetic winning edit'],
+            'expected' => 0,
+            'reason' => 'First editor',
+        ])->assertRedirect();
+
+        $this->actingAs($second)->patchJson($url, [
+            'metadata' => ['display_name' => 'Synthetic stale edit'],
+            'expected' => 0,
+            'reason' => 'Second editor',
+        ])->assertConflict();
+
+        $this->assertSame('Synthetic winning edit', $artist->fresh()->display_name);
+        $events = CatalogMutationEvent::query()->where('artist_id', $artist->id)->get();
+        $this->assertCount(1, $events);
+        $event = $events->sole();
+        $this->assertSame(1, $event->sequence);
+        $this->assertSame($first->id, $event->actor_id);
+        $this->assertSame('First editor', $event->reason);
+        $this->assertSame('Synthetic original', $event->before_snapshot['metadata']['display_name']);
+        $this->assertSame('Synthetic winning edit', $event->after_snapshot['metadata']['display_name']);
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('sequence', 1)
+            ->where('working.metadata.display_name', 'Synthetic winning edit'));
     }
 
     public function test_adm_07_history_is_internal_and_target_scoped(): void
