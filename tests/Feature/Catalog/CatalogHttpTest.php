@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Artist;
+use App\Models\CatalogRevision;
 use App\Models\CreditRole;
 use App\Models\MetadataClaim;
 use App\Models\Release;
@@ -154,6 +155,53 @@ class CatalogHttpTest extends TestCase
             ->where('assertions.0.verification.current', false)
             ->where('assertions.0.verification.rights_ready', false)
             ->where('published', null));
+    }
+
+    public function test_adm_07_revision_lifecycle_is_scoped_and_authorized(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+        $publisher = User::factory()->create(['catalog_role' => 'publisher']);
+        $owner = User::factory()->create(['catalog_role' => 'owner']);
+        $artist = Artist::factory()->create();
+        $other = Artist::factory()->create();
+        $source = Source::factory()->create();
+        $publication = app(PublicationService::class);
+        foreach (['reference_metadata', 'factual_extraction'] as $scope) {
+            $publication->recordRights($owner, $source, $scope, 'allowed', 'Synthetic test only', 'Test');
+        }
+        $url = '/admin/catalog/artists/'.$artist->id;
+        $this->actingAs($editor)->postJson($url.'/provenance/metadata-claim', ['field' => 'display_name', 'value' => 'Synthetic publication', 'expected' => 0, 'reason' => 'Test'])->assertRedirect();
+        $claim = MetadataClaim::query()->firstOrFail();
+        $this->postJson($url.'/provenance/evidence', ['claim_type' => 'metadata', 'claim_id' => $claim->id, 'source_id' => $source->id, 'locator' => 'Synthetic', 'stance' => 'supports', 'expected' => 1, 'reason' => 'Test'])->assertRedirect();
+        $verification = $publication->verify($reviewer, $claim, 'accepted', 'Test');
+        $manifest = ['verification_ids' => [$verification->id]];
+        $this->actingAs($reviewer)->postJson($url.'/revisions', $manifest)->assertForbidden();
+        $this->actingAs($editor)->postJson('/admin/catalog/artists/'.$other->id.'/revisions', $manifest)->assertUnprocessable();
+        $this->postJson($url.'/revisions', $manifest)->assertRedirect();
+        $revision = CatalogRevision::query()->firstOrFail();
+        $this->assertSame(2, $revision->payload['schema']);
+        $command = $url.'/revisions/'.$revision->id.'/transition';
+        $input = ['action' => 'submitted', 'expected' => 0, 'expected_active_revision' => null, 'reason' => 'Test'];
+        $this->postJson('/admin/catalog/artists/'.$other->id.'/revisions/'.$revision->id.'/transition', $input)->assertNotFound();
+        $this->postJson($command, $input)->assertRedirect();
+        $this->postJson($command, $input)->assertConflict();
+        $accept = array_replace($input, ['action' => 'accepted', 'expected' => 1]);
+        $this->postJson($command, $accept)->assertForbidden();
+        $this->actingAs($reviewer)->postJson($command, $accept)->assertRedirect();
+        $publish = array_replace($input, ['action' => 'published', 'expected' => 2]);
+        $this->postJson($command, $publish)->assertForbidden();
+        $this->actingAs($publisher)->postJson($command, array_replace($publish, ['expected_active_revision' => 999]))->assertConflict();
+        $this->postJson($command, $publish)->assertRedirect();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('canPublish', true)
+            ->where('canReview', false)
+            ->where('revisions.0.status', 'published')
+            ->where('revisions.0.sequence', 3)
+            ->where('published.fields.display_name', 'Synthetic publication'));
+        $this->postJson($command, array_replace($input, ['action' => 'withdrawn', 'expected' => 3]))->assertRedirect();
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('revisions.0.status', 'withdrawn')->where('published', null));
     }
 
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void

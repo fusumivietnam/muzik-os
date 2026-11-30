@@ -16,6 +16,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/{type}/{id}/relationships/{command}', [CatalogController::class, 'relationship'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->whereIn('command', ['alias', 'billing', 'track', 'billing-order', 'track-order'])->name('catalog.relationship');
         Route::post('/{type}/{id}/provenance/{command}', [CatalogController::class, 'provenance'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->whereIn('command', ['metadata-claim', 'credit', 'relationship-claim', 'evidence'])->name('catalog.provenance');
         Route::post('/{type}/{id}/verification', [CatalogController::class, 'verify'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('catalog.verify');
+        Route::post('/{type}/{id}/revisions', [CatalogController::class, 'draft'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('catalog.draft');
+        Route::post('/{type}/{id}/revisions/{revision}/transition', [CatalogController::class, 'transition'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber(['id', 'revision'])->name('catalog.transition');
     });
 });
 

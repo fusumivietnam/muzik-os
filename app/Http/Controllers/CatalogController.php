@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Artist;
 use App\Models\CatalogMutationEvent;
+use App\Models\CatalogRevision;
 use App\Models\Credit;
 use App\Models\CreditRole;
 use App\Models\MetadataClaim;
@@ -74,6 +75,8 @@ class CatalogController extends Controller
                 'creditRoles' => ! $entity instanceof Artist && Gate::allows('catalog.edit') ? CreditRole::query()->orderBy('label')->get(['id', 'label']) : [],
                 'sources' => Gate::allows('catalog.edit') ? Source::query()->orderBy('id')->limit(100)->get(['id', 'title']) : [],
                 'published' => $this->publication->eligibleProjection($entity),
+                'revisions' => $this->revisions($entity),
+                'canPublish' => Gate::allows('catalog.publish'),
                 'canReview' => Gate::allows('catalog.review'),
                 'canEdit' => Gate::allows('catalog.edit'),
             ]);
@@ -120,6 +123,82 @@ class CatalogController extends Controller
             'latest_decision' => $claim->verifications()->orderByDesc('id')->first(['id', 'decision'])?->decision,
             'verification' => $this->publication->verificationState($claim),
         ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function revisions(Artist|Release|Recording $entity): array
+    {
+        $result = [];
+        foreach ($entity->revisions()->orderByDesc('revision_no')->get() as $revision) {
+            $events = $revision->events()->get(['sequence', 'action', 'actor_id', 'reason', 'occurred_at']);
+            $result[] = [
+                'id' => $revision->id,
+                'revision_no' => $revision->revision_no,
+                'payload' => $revision->payload,
+                'content_sha256' => $revision->content_sha256,
+                'verification_ids' => $revision->verifications()->orderBy('claim_verifications.id')->pluck('claim_verifications.id'),
+                'sequence' => $events->last()?->sequence ?? 0,
+                'status' => $events->last()?->action ?? 'draft',
+                'events' => $events,
+            ];
+        }
+
+        return $result;
+    }
+
+    public function draft(Request $request, string $type, int $id): RedirectResponse
+    {
+        Gate::authorize('catalog.edit');
+        $data = $request->validate(['verification_ids' => 'required|array|min:1|max:200', 'verification_ids.*' => 'required|integer|min:1|distinct']);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            $this->publication->createDraft($user, $this->mutations->find($type, $id), array_values(array_map('intval', $data['verification_ids'])), 2);
+        } catch (DomainException $error) {
+            throw ValidationException::withMessages(['revision' => $error->getMessage()]);
+        }
+
+        return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
+    }
+
+    public function transition(Request $request, string $type, int $id, int $revision): RedirectResponse
+    {
+        $data = $request->validate(['action' => 'required|in:submitted,accepted,rejected,published,withdrawn', 'expected' => 'required|integer|min:0', 'expected_active_revision' => 'present|nullable|integer|min:1', 'reason' => 'required|string|max:4000']);
+        Gate::authorize(match ($data['action']) {
+            'submitted' => 'catalog.edit',
+            'accepted', 'rejected' => 'catalog.review',
+            'published', 'withdrawn' => 'catalog.publish',
+            default => abort(422),
+        });
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            CatalogTransaction::run(function () use ($type, $id, $revision, $data, $user) {
+                $entity = $this->mutations->find($type, $id, true);
+                $record = CatalogRevision::query()->where($this->mutations->target($entity))->lockForUpdate()->findOrFail($revision);
+                $expected = (int) $data['expected'];
+                $active = $data['expected_active_revision'] === null ? null : (int) $data['expected_active_revision'];
+                $latest = $record->events()->reorder('sequence', 'desc')->first();
+                if (($latest?->sequence ?? 0) !== $expected) {
+                    throw new CatalogConflict('Revision state changed. Refresh and review again.');
+                }
+                if ($data['action'] === 'published') {
+                    $activeIds = $entity->revisions()->get()->filter(fn (CatalogRevision $candidate) => $candidate->events()->reorder('sequence', 'desc')->first()?->action === 'published')->pluck('id');
+                    if ($activeIds->count() > 1 || $activeIds->first() !== $active) {
+                        throw new CatalogConflict('Active publication changed. Refresh and review again.');
+                    }
+                }
+                $this->publication->transition($user, $record, $data['action'], $data['reason'], $expected, $active);
+            });
+        } catch (CatalogConflict $error) {
+            abort(409, $error->getMessage());
+        } catch (DomainException $error) {
+            throw ValidationException::withMessages(['revision' => $error->getMessage()]);
+        }
+
+        return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
     }
 
     public function store(Request $request, string $type): RedirectResponse
