@@ -8,6 +8,7 @@ use App\Models\MetadataClaim;
 use App\Models\Release;
 use App\Models\Source;
 use App\Models\User;
+use App\Services\Catalog\PublicationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -122,6 +123,37 @@ class CatalogHttpTest extends TestCase
             ->where('assertions.2.value.credit_role_id', $role->id));
         $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get($url)
             ->assertInertia(fn (Assert $page) => $page->has('creditRoles', 0)->where('canEdit', false));
+    }
+
+    public function test_adm_07_verification_is_review_only_exact_and_stale_safe(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+        $artist = Artist::factory()->create();
+        $other = Artist::factory()->create();
+        $source = Source::factory()->create();
+        $url = '/admin/catalog/artists/'.$artist->id;
+        $this->actingAs($editor)->postJson($url.'/provenance/metadata-claim', ['field' => 'display_name', 'value' => 'Synthetic review', 'expected' => 0, 'reason' => 'Test'])->assertRedirect();
+        $claim = MetadataClaim::query()->firstOrFail();
+        $publication = app(PublicationService::class);
+        $token = $publication->verificationState($claim)['token'];
+        $input = ['claim_type' => 'metadata', 'claim_id' => $claim->id, 'decision' => 'accepted', 'reason' => 'Synthetic review', 'token' => $token];
+        $this->postJson($url.'/verification', $input)->assertForbidden();
+        $this->actingAs($reviewer)->postJson($url.'/verification', $input)->assertUnprocessable();
+        $this->postJson('/admin/catalog/artists/'.$other->id.'/verification', $input)->assertNotFound();
+        $this->actingAs($editor)->postJson($url.'/provenance/evidence', ['claim_type' => 'metadata', 'claim_id' => $claim->id, 'source_id' => $source->id, 'locator' => 'Synthetic', 'stance' => 'supports', 'expected' => 1, 'reason' => 'Test'])->assertRedirect();
+        $this->actingAs($reviewer)->postJson($url.'/verification', $input)->assertConflict();
+        $input['token'] = $publication->verificationState($claim)['token'];
+        $this->postJson($url.'/verification', $input)->assertRedirect();
+        $this->postJson($url.'/verification', $input)->assertConflict();
+        $this->assertSame(1, $claim->verifications()->count());
+        $this->get($url)->assertInertia(fn (Assert $page) => $page
+            ->where('canReview', true)
+            ->where('canEdit', false)
+            ->where('assertions.0.latest_decision', 'accepted')
+            ->where('assertions.0.verification.current', false)
+            ->where('assertions.0.verification.rights_ready', false)
+            ->where('published', null));
     }
 
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void

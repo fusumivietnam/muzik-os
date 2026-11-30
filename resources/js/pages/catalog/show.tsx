@@ -41,6 +41,7 @@ type Props = {
     sources: SourceOption[];
     published: Record<string, unknown> | null;
     canEdit: boolean;
+    canReview: boolean;
 };
 
 export default function CatalogShow({
@@ -54,6 +55,7 @@ export default function CatalogShow({
     sources,
     published,
     canEdit,
+    canReview,
 }: Props) {
     const form = useForm({
         metadata: working.metadata,
@@ -158,6 +160,8 @@ export default function CatalogShow({
                 sources={sources}
                 sequence={sequence}
                 canEdit={canEdit}
+                canReview={canReview}
+                verificationUrl={base + '/' + id + '/verification'}
             />
             <section className="grid gap-2 rounded-lg border p-4">
                 <h2 className="font-medium">History</h2>

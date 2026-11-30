@@ -23,7 +23,7 @@ class PublicationService
 {
     /**
      * All catalog lifecycle, evidence and rights mutation commands must use this
-     * transaction lock. No catalog HTTP write endpoints exist in this slice.
+     * transaction lock, including internal catalog HTTP commands.
      *
      * @template T
      *
@@ -230,11 +230,38 @@ class PublicationService
             'asserted_display_title' => $claim->asserted_display_title];
     }
 
-    public function verify(User $user, Credit|MetadataClaim|RelationshipClaim $claim, string $decision, string $reason): ClaimVerification
+    /** @return array{token: string, current: bool, latest_id: int|null, rights_ready: bool} */
+    public function verificationState(Credit|MetadataClaim|RelationshipClaim $claim): array
     {
-        return $this->atomic(function () use ($user, $claim, $decision, $reason) {
+        return $this->atomic(function () use ($claim) {
+            $claim = $this->lockClaim($claim);
+            $at = now();
+            $snapshot = $this->snapshot($claim, $at);
+            $latest = $claim->verifications()->orderByDesc('id')->first();
+            $rightsReady = $snapshot['evidence'] !== [];
+            foreach ($snapshot['evidence'] as $row) {
+                if ($row['reference_right_id'] === null || $row['extraction_right_id'] === null) {
+                    $rightsReady = false;
+                }
+            }
+
+            return [
+                'token' => $this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]),
+                'current' => $latest !== null && $this->currentVerification($latest, $claim, $at),
+                'latest_id' => $latest?->id,
+                'rights_ready' => $rightsReady,
+            ];
+        });
+    }
+
+    public function verify(User $user, Credit|MetadataClaim|RelationshipClaim $claim, string $decision, string $reason, ?string $expectedToken = null): ClaimVerification
+    {
+        return $this->atomic(function () use ($user, $claim, $decision, $reason, $expectedToken) {
             $actor = $this->actor($user, 'catalog.review');
             $claim = $this->lockClaim($claim);
+            if ($expectedToken !== null && ! hash_equals($this->verificationState($claim)['token'], $expectedToken)) {
+                throw new CatalogConflict('Verification context changed. Refresh and review again.');
+            }
             $this->requireRule(in_array($decision, ['accepted', 'rejected'], true), 'Invalid verification decision.');
             $this->requireRule($decision !== 'accepted' || $claim->evidenceSummary() === 'supported', 'Claim is not supported without dispute.');
             $at = now();

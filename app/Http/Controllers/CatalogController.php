@@ -16,6 +16,7 @@ use App\Services\Catalog\CatalogConflict;
 use App\Services\Catalog\CatalogMutationService;
 use App\Services\Catalog\CatalogTransaction;
 use App\Services\Catalog\PublicationService;
+use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,6 +74,7 @@ class CatalogController extends Controller
                 'creditRoles' => ! $entity instanceof Artist && Gate::allows('catalog.edit') ? CreditRole::query()->orderBy('label')->get(['id', 'label']) : [],
                 'sources' => Gate::allows('catalog.edit') ? Source::query()->orderBy('id')->limit(100)->get(['id', 'title']) : [],
                 'published' => $this->publication->eligibleProjection($entity),
+                'canReview' => Gate::allows('catalog.review'),
                 'canEdit' => Gate::allows('catalog.edit'),
             ]);
         });
@@ -116,6 +118,7 @@ class CatalogController extends Controller
             'evidence_status' => $claim->evidenceSummary(),
             'evidence' => $claim->evidence()->with('source:id,title')->orderBy('id')->get(['id', 'source_id', 'locator', 'stance']),
             'latest_decision' => $claim->verifications()->orderByDesc('id')->first(['id', 'decision'])?->decision,
+            'verification' => $this->publication->verificationState($claim),
         ];
     }
 
@@ -207,6 +210,34 @@ class CatalogController extends Controller
             }
 
             throw $error;
+        }
+
+        return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
+    }
+
+    public function verify(Request $request, string $type, int $id): RedirectResponse
+    {
+        Gate::authorize('catalog.review');
+        $data = $request->validate(['claim_type' => 'required|in:metadata,relationship,credit', 'claim_id' => 'required|integer|min:1', 'decision' => 'required|in:accepted,rejected', 'reason' => 'required|string|max:4000', 'token' => 'required|string|regex:/^[a-f0-9]{64}$/']);
+        $user = $request->user();
+        abort_unless($user instanceof User, 403);
+
+        try {
+            CatalogTransaction::run(function () use ($type, $id, $data, $user) {
+                $entity = $this->mutations->find($type, $id, true);
+                $claim = match ($data['claim_type']) {
+                    'metadata' => MetadataClaim::query()->findOrFail((int) $data['claim_id']),
+                    'relationship' => RelationshipClaim::query()->findOrFail((int) $data['claim_id']),
+                    'credit' => Credit::query()->findOrFail((int) $data['claim_id']),
+                    default => abort(422),
+                };
+                abort_unless($this->mutations->target($entity) === $this->mutations->target($this->mutations->claimOwner($claim)), 404);
+                $this->publication->verify($user, $claim, $data['decision'], $data['reason'], $data['token']);
+            });
+        } catch (CatalogConflict $error) {
+            abort(409, $error->getMessage());
+        } catch (DomainException $error) {
+            throw ValidationException::withMessages(['verification' => $error->getMessage()]);
         }
 
         return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);

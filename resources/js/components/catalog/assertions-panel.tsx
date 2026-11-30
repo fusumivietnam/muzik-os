@@ -13,6 +13,12 @@ export type Assertion = {
     value: unknown;
     evidence_status: string;
     latest_decision: string | null;
+    verification: {
+        token: string;
+        current: boolean;
+        latest_id: number | null;
+        rights_ready: boolean;
+    };
     evidence: {
         id: number;
         locator: string;
@@ -27,6 +33,8 @@ type Props = {
     sources: SourceOption[];
     sequence: number;
     canEdit: boolean;
+    canReview: boolean;
+    verificationUrl: string;
 };
 
 function EvidenceForm({
@@ -34,7 +42,7 @@ function EvidenceForm({
     assertion,
     sources,
     sequence,
-}: Omit<Props, 'assertions' | 'canEdit'> & { assertion: Assertion }) {
+}: Pick<Props, 'base' | 'sources' | 'sequence'> & { assertion: Assertion }) {
     const prefix = useId();
     const form = useForm({
         claim_type: assertion.type,
@@ -110,12 +118,73 @@ function EvidenceForm({
     );
 }
 
+function VerificationForm({
+    url,
+    assertion,
+}: {
+    url: string;
+    assertion: Assertion;
+}) {
+    const prefix = useId();
+    const form = useForm({
+        claim_type: assertion.type,
+        claim_id: assertion.id,
+        token: assertion.verification.token,
+        decision: 'rejected',
+        reason: '',
+    });
+
+    return (
+        <form
+            className="grid gap-2 border-t pt-3"
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post(url);
+            }}
+        >
+            <Label htmlFor={prefix + '-decision'}>Verification decision</Label>
+            <select
+                id={prefix + '-decision'}
+                className="rounded-md border bg-background p-2 text-sm"
+                value={form.data.decision}
+                onChange={(event) =>
+                    form.setData('decision', event.target.value)
+                }
+            >
+                <option value="rejected">Reject</option>
+                <option
+                    value="accepted"
+                    disabled={assertion.evidence_status !== 'supported'}
+                >
+                    Accept
+                </option>
+            </select>
+            <Label htmlFor={prefix + '-reason'}>Review reason</Label>
+            <Input
+                id={prefix + '-reason'}
+                required
+                maxLength={4000}
+                value={form.data.reason}
+                onChange={(event) => form.setData('reason', event.target.value)}
+            />
+            {Object.entries(form.errors).map(([key, message]) => (
+                <InputError key={key} message={message} />
+            ))}
+            <Button className="w-fit" disabled={form.processing}>
+                Record verification
+            </Button>
+        </form>
+    );
+}
+
 export default function AssertionsPanel({
     base,
     assertions,
     sources,
     sequence,
     canEdit,
+    canReview,
+    verificationUrl,
 }: Props) {
     return (
         <section className="grid gap-4 rounded-lg border p-4">
@@ -140,6 +209,15 @@ export default function AssertionsPanel({
                         Evidence: {assertion.evidence_status} · Latest decision:{' '}
                         {assertion.latest_decision ?? 'None'}
                     </p>
+                    <p className="text-sm">
+                        {assertion.verification.current
+                            ? 'Current accepted verification'
+                            : 'No current eligible verification'}
+                        {' · '}
+                        {assertion.verification.rights_ready
+                            ? 'Recorded rights present'
+                            : 'Rights incomplete or ineligible'}
+                    </p>
                     {assertion.evidence.length === 0 && <p>No evidence.</p>}
                     <ul className="grid gap-2 text-sm">
                         {assertion.evidence.map((row) => (
@@ -149,6 +227,13 @@ export default function AssertionsPanel({
                             </li>
                         ))}
                     </ul>
+                    {canReview && (
+                        <VerificationForm
+                            key={assertion.verification.token}
+                            url={verificationUrl}
+                            assertion={assertion}
+                        />
+                    )}
                     {canEdit && sources.length > 0 && (
                         <EvidenceForm
                             base={base}
