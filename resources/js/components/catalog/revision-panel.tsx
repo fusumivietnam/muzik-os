@@ -32,10 +32,7 @@ type Props = {
     canPublish: boolean;
 };
 
-function DraftForm({
-    base,
-    assertions,
-}: Pick<Props, 'base' | 'assertions'>) {
+function DraftForm({ base, assertions }: Pick<Props, 'base' | 'assertions'>) {
     const form = useForm<{ verification_ids: number[] }>({
         verification_ids: [],
     });
@@ -65,10 +62,7 @@ function DraftForm({
                 const selected = form.data.verification_ids.includes(id);
 
                 return (
-                    <label
-                        className="flex items-start gap-2 text-sm"
-                        key={id}
-                    >
+                    <label className="flex items-start gap-2 text-sm" key={id}>
                         <input
                             type="checkbox"
                             className="mt-1"
@@ -85,8 +79,7 @@ function DraftForm({
                             }
                         />
                         <span className="min-w-0 break-words">
-                            #{id} · {row.label} ·{' '}
-                            {JSON.stringify(row.value)}
+                            #{id} · {row.label} · {JSON.stringify(row.value)}
                         </span>
                     </label>
                 );
@@ -229,7 +222,9 @@ export default function RevisionPanel({
                         </ol>
                         {actions.map((action) => (
                             <TransitionForm
-                                key={action + ':' + revision.sequence + ':' + activeId}
+                                key={
+                                    action + ':' + revision.sequence + ':' + activeId
+                                }
                                 base={base}
                                 revision={revision}
                                 action={action}
