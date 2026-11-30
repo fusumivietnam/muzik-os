@@ -107,6 +107,13 @@ jobs:
         id: regression
         run: composer ci:check
 
+      - name: Deterministic frontend fix diagnostic on regression failure
+        if: ${{ failure() && steps.regression.outcome == 'failure' }}
+        run: |
+          npm run check:fix || true
+          git --no-pager diff --no-ext-diff -- resources/js
+          git restore --worktree -- resources/js
+
       - name: Audit Composer dependencies
         id: composer_audit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
