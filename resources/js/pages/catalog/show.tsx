@@ -49,7 +49,7 @@ type Props = {
     revisions: Revision[];
 };
 
-export default function CatalogShow({
+function CatalogDetail({
     type,
     id,
     working,
@@ -69,6 +69,7 @@ export default function CatalogShow({
         expected: sequence,
         reason: '',
     });
+    const stale = form.data.expected !== sequence;
     const base = '/admin/catalog/' + type;
     const title = working.metadata.display_name ?? working.metadata.title ?? id;
 
@@ -93,6 +94,9 @@ export default function CatalogShow({
                 className="grid gap-4 rounded-lg border p-4"
                 onSubmit={(event) => {
                     event.preventDefault();
+                    if (!canEdit || stale || form.processing) {
+                        return;
+                    }
                     form.patch(base + '/' + id, {
                         onSuccess: (page) => {
                             form.setData(
@@ -105,6 +109,30 @@ export default function CatalogShow({
                 }}
             >
                 <h2 className="font-medium">Overview</h2>
+                {stale && (
+                    <div role="alert" className="grid gap-2 rounded-md border p-3">
+                        <p>Your form is based on an older version.</p>
+                        <p className="text-sm">Compare the current values below before discarding your draft.</p>
+                        <pre className="max-w-full overflow-x-auto text-xs break-all whitespace-pre-wrap">
+                            {JSON.stringify(working.metadata, null, 2)}
+                        </pre>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="w-fit"
+                            onClick={() => {
+                                form.setData({
+                                    metadata: working.metadata,
+                                    expected: sequence,
+                                    reason: '',
+                                });
+                                form.clearErrors();
+                            }}
+                        >
+                            Discard draft and load current values
+                        </Button>
+                    </div>
+                )}
                 {Object.entries(form.data.metadata).map(([field, value]) => (
                     <div key={field} className="grid gap-2">
                         <Label htmlFor={field}>
@@ -112,7 +140,7 @@ export default function CatalogShow({
                         </Label>
                         <Input
                             id={field}
-                            disabled={!canEdit}
+                            disabled={!canEdit || stale}
                             value={value ?? ''}
                             onChange={(event) =>
                                 form.setData('metadata', {
@@ -138,7 +166,7 @@ export default function CatalogShow({
                         {Object.entries(form.errors).map(([key, message]) => (
                             <InputError key={key} message={message} />
                         ))}
-                        <Button className="w-fit" disabled={form.processing}>
+                        <Button className="w-fit" disabled={form.processing || stale}>
                             Save working metadata
                         </Button>
                     </>
@@ -215,6 +243,10 @@ export default function CatalogShow({
             </section>
         </div>
     );
+}
+
+export default function CatalogShow(props: Props) {
+    return <CatalogDetail key={props.type + ':' + props.id} {...props} />;
 }
 
 CatalogShow.layout = {
