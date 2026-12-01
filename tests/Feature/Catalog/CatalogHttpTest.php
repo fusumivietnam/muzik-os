@@ -111,6 +111,32 @@ class CatalogHttpTest extends TestCase
             ->where('working.metadata.display_name', 'Synthetic winning edit'));
     }
 
+    public function test_adm_07_browser_conflict_has_safe_recovery_instructions(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $artist = Artist::factory()->create(['display_name' => 'Synthetic original']);
+        $url = '/admin/catalog/artists/'.$artist->id;
+
+        $this->actingAs($editor)->patch($url, [
+            'metadata' => ['display_name' => 'Synthetic current'],
+            'expected' => 0,
+            'reason' => 'Test',
+        ])->assertRedirect();
+
+        $this->withHeader('X-Inertia', 'true')->patch($url, [
+            'metadata' => ['display_name' => 'Synthetic private draft'],
+            'expected' => 0,
+            'reason' => 'Test',
+        ])->assertConflict()
+            ->assertSee('No changes were saved.')
+            ->assertSee(route('catalog.show', ['type' => 'artists', 'id' => $artist->id]))
+            ->assertDontSee('Synthetic private draft')
+            ->assertHeaderMissing('X-Inertia-Location');
+
+        $this->assertSame('Synthetic current', $artist->fresh()->display_name);
+        $this->assertSame(1, CatalogMutationEvent::query()->where('artist_id', $artist->id)->count());
+    }
+
     public function test_adm_07_history_is_internal_and_target_scoped(): void
     {
         $editor = User::factory()->create(['catalog_role' => 'editor']);

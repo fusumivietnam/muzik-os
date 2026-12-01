@@ -151,6 +151,17 @@ class CatalogController extends Controller
         return $result;
     }
 
+    private function conflict(Request $request, string $type, int $id, CatalogConflict $error): never
+    {
+        if ($request->expectsJson()) {
+            abort(409, $error->getMessage());
+        }
+
+        abort(response()->view('catalog.conflict', [
+            'recordUrl' => route('catalog.show', ['type' => $type, 'id' => $id]),
+        ], 409, ['Cache-Control' => 'no-store']));
+    }
+
     public function draft(Request $request, string $type, int $id): RedirectResponse
     {
         Gate::authorize('catalog.edit');
@@ -198,7 +209,7 @@ class CatalogController extends Controller
                 $this->publication->transition($user, $record, $data['action'], $data['reason'], $expected, $active);
             });
         } catch (CatalogConflict $error) {
-            abort(409, $error->getMessage());
+            $this->conflict($request, $type, $id, $error);
         } catch (DomainException $error) {
             throw ValidationException::withMessages(['revision' => $error->getMessage()]);
         }
@@ -226,7 +237,7 @@ class CatalogController extends Controller
         try {
             $this->mutations->update($user, $this->mutations->find($type, $id), (int) $input['expected'], $input['metadata'], $input['reason']);
         } catch (CatalogConflict $error) {
-            abort(409, $error->getMessage());
+            $this->conflict($request, $type, $id, $error);
         }
 
         return redirect()->route('catalog.show', ['type' => $type, 'id' => $id]);
@@ -287,7 +298,7 @@ class CatalogController extends Controller
                     abort(404);
             }
         } catch (CatalogConflict $error) {
-            abort(409, $error->getMessage());
+            $this->conflict($request, $type, $id, $error);
         } catch (QueryException $error) {
             if (in_array($error->errorInfo[0] ?? null, ['23505', '23514', '23503'], true)) {
                 throw ValidationException::withMessages(['provenance' => 'Assertion or evidence conflicts with existing catalog data.']);
@@ -319,7 +330,7 @@ class CatalogController extends Controller
                 $this->publication->verify($user, $claim, $data['decision'], $data['reason'], $data['token']);
             });
         } catch (CatalogConflict $error) {
-            abort(409, $error->getMessage());
+            $this->conflict($request, $type, $id, $error);
         } catch (DomainException $error) {
             throw ValidationException::withMessages(['verification' => $error->getMessage()]);
         }
@@ -382,7 +393,7 @@ class CatalogController extends Controller
                     abort(404);
             }
         } catch (CatalogConflict $error) {
-            abort(409, $error->getMessage());
+            $this->conflict($request, $type, $id, $error);
         } catch (QueryException $error) {
             if (in_array($error->errorInfo[0] ?? null, ['23505', '23514', '23503'], true)) {
                 throw ValidationException::withMessages(['relationship' => 'Relationship conflicts with existing catalog data.']);
