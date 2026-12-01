@@ -110,9 +110,15 @@ function CatalogDetail({
             >
                 <h2 className="font-medium">Overview</h2>
                 {stale && (
-                    <div role="alert" className="grid gap-2 rounded-md border p-3">
+                    <div
+                        role="alert"
+                        className="grid gap-2 rounded-md border p-3"
+                    >
                         <p>Your form is based on an older version.</p>
-                        <p className="text-sm">Compare the current values below before discarding your draft.</p>
+                        <p className="text-sm">
+                            Compare the current values below before discarding
+                            your draft.
+                        </p>
                         <pre className="max-w-full overflow-x-auto text-xs break-all whitespace-pre-wrap">
                             {JSON.stringify(working.metadata, null, 2)}
                         </pre>
@@ -166,7 +172,10 @@ function CatalogDetail({
                         {Object.entries(form.errors).map(([key, message]) => (
                             <InputError key={key} message={message} />
                         ))}
-                        <Button className="w-fit" disabled={form.processing || stale}>
+                        <Button
+                            className="w-fit"
+                            disabled={form.processing || stale}
+                        >
                             Save working metadata
                         </Button>
                     </>
