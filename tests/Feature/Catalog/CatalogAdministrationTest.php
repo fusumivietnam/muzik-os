@@ -151,6 +151,39 @@ class CatalogAdministrationTest extends TestCase
         $this->assertSame(1, $second->fresh()->position);
     }
 
+    public function test_adm_03_foreign_duplicate_and_overflow_orders_preserve_working_state(): void
+    {
+        $m = $this->mutations();
+        $owner = $this->actor();
+        $release = Release::factory()->create();
+        $otherRelease = Release::factory()->create();
+        $recording = Recording::factory()->create();
+        $artist = Artist::factory()->create();
+        $otherArtist = Artist::factory()->create();
+        $m->addBilling($owner, $release, 0, $artist->id, 1, 'Test');
+        $m->addBilling($owner, $release, 1, $otherArtist->id, 4, 'Test');
+        $first = $m->saveTrack($owner, $release, 2, null, $recording->id, 1, 1, null, 'Test');
+        $second = $m->saveTrack($owner, $release, 3, null, $recording->id, 1, 4, null, 'Test');
+        $foreign = $m->saveTrack($owner, $otherRelease, 0, null, $recording->id, 1, 1, null, 'Test');
+        $before = $m->snapshot($release);
+        $otherBefore = $m->snapshot($otherRelease);
+
+        foreach ([
+            [['id' => $first->id, 'medium_no' => 1, 'position' => 1], ['id' => $foreign->id, 'medium_no' => 1, 'position' => 4]],
+            [['id' => $first->id, 'medium_no' => 1, 'position' => 1], ['id' => $first->id, 'medium_no' => 1, 'position' => 4]],
+            [['id' => $first->id, 'medium_no' => 1, 'position' => 1], ['id' => $second->id, 'medium_no' => 1, 'position' => 2147483647]],
+        ] as $rows) {
+            $this->blocked(fn () => $m->reorderTracks($owner, $release, 4, $rows, 'Invalid order'), ValidationException::class);
+        }
+        $this->blocked(fn () => $m->reorderBilling($owner, $release, 4, [['id' => $artist->id, 'position' => 1], ['id' => $otherArtist->id, 'position' => 2147483647]], 'Overflow'), ValidationException::class);
+        $this->blocked(fn () => $m->reorderBilling($owner, $release, 3, [['id' => $artist->id, 'position' => 4], ['id' => $otherArtist->id, 'position' => 1]], 'Stale'), CatalogConflict::class);
+        $this->assertSame($before, $m->snapshot($release->fresh()));
+        $this->assertSame($otherBefore, $m->snapshot($otherRelease->fresh()));
+        $this->assertSame(4, $m->sequence($release));
+        $this->assertSame(1, $m->sequence($otherRelease));
+        $this->assertSame($recording->id, $foreign->fresh()->recording_id);
+    }
+
     public function test_adm_04_relationship_assertion_shape_and_evidence_target(): void
     {
         $m = $this->mutations();
