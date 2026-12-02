@@ -20,6 +20,7 @@ use App\Services\Catalog\PublicationService;
 use DomainException;
 use Generator;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -61,6 +62,30 @@ class CatalogController extends Controller
             'records' => $records,
             'canEdit' => Gate::allows('catalog.edit'),
         ]);
+    }
+
+    public function lookup(Request $request, string $type): JsonResponse
+    {
+        Gate::authorize('catalog.edit');
+        $input = $request->validate(['q' => 'required|string|max:100']);
+        $q = $input['q'];
+        $query = match ($type) {
+            'artists' => Artist::query()->select(['id', 'display_name as name']),
+            'recordings' => Recording::query()->select(['id', 'title as name']),
+            default => abort(404),
+        };
+        $field = $type === 'artists' ? 'display_name' : 'title';
+        $query->where(function ($query) use ($field, $q) {
+            $query->where($field, 'ilike', '%'.$q.'%');
+            if (ctype_digit($q) && filter_var($q, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false) {
+                $query->orWhere('id', (int) $q);
+            }
+        });
+
+        return response()->json(['records' => $query->orderBy('id')->limit(25)->get()->map(fn (Artist|Recording $entity) => [
+            'id' => $entity->id,
+            'name' => $entity->getAttribute('name'),
+        ])])->header('Cache-Control', 'no-store');
     }
 
     /** @return array<string, mixed> */

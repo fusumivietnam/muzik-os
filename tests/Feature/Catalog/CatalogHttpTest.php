@@ -7,6 +7,7 @@ use App\Models\CatalogMutationEvent;
 use App\Models\CatalogRevision;
 use App\Models\CreditRole;
 use App\Models\MetadataClaim;
+use App\Models\Recording;
 use App\Models\Release;
 use App\Models\Source;
 use App\Models\User;
@@ -324,6 +325,29 @@ class CatalogHttpTest extends TestCase
             ->where('records.data.0.has_eligible_publication', false));
         $this->get($url)->assertInertia(fn (Assert $page) => $page
             ->where('revisions.0.status', 'withdrawn')->where('published', null));
+    }
+
+    public function test_adm_07_relationship_lookup_is_bounded_and_authorized(): void
+    {
+        $url = '/admin/catalog/lookup/artists';
+        $this->getJson($url.'?q=Synthetic')->assertUnauthorized();
+        $this->actingAs(User::factory()->create())->getJson($url.'?q=Synthetic')->assertForbidden();
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->getJson($url.'?q=Synthetic')->assertForbidden();
+        $this->actingAs(User::factory()->create(['catalog_role' => 'editor']));
+        $first = Artist::factory()->create(['display_name' => 'Synthetic duplicate']);
+        $second = Artist::factory()->create(['display_name' => 'Synthetic duplicate']);
+        Artist::factory()->count(25)->create(['display_name' => 'Synthetic duplicate']);
+        $recording = Recording::factory()->create(['title' => 'Synthetic recording']);
+
+        $this->getJson($url.'?q=duplicate')->assertOk()
+            ->assertJsonCount(25, 'records')
+            ->assertJsonPath('records.0', ['id' => $first->id, 'name' => 'Synthetic duplicate'])
+            ->assertJsonPath('records.1.id', $second->id);
+        $this->getJson($url.'?q='.$first->id)->assertOk()->assertJsonPath('records.0.id', $first->id);
+        $this->getJson($url.'?q=')->assertUnprocessable();
+        $this->getJson('/admin/catalog/lookup/recordings?q=Synthetic')->assertOk()
+            ->assertJsonPath('records.0', ['id' => $recording->id, 'name' => 'Synthetic recording']);
+        $this->getJson('/admin/catalog/lookup/releases?q=Synthetic')->assertNotFound();
     }
 
     public function test_adm_07_relationship_commands_validate_scope_and_sequence(): void

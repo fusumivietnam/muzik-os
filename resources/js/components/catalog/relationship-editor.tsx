@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import RecordSelector from '@/components/catalog/record-selector';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -60,7 +61,15 @@ function AddRelationship({
                     <Label htmlFor={command + '-' + field.name}>
                         {field.label}
                     </Label>
-                    <Input
+                    {field.name === 'artist_id' || field.name === 'recording_id' ? (
+                        <RecordSelector
+                            id={command + '-' + field.name}
+                            type={field.name === 'artist_id' ? 'artists' : 'recordings'}
+                            value={String(form.data[field.name])}
+                            onChange={(value) => form.setData(field.name, value)}
+                        />
+                    ) : (
+                        <Input
                         id={command + '-' + field.name}
                         type={field.numeric ? 'number' : 'text'}
                         min={field.numeric ? 1 : undefined}
@@ -70,7 +79,8 @@ function AddRelationship({
                         onChange={(event) =>
                             form.setData(field.name, event.target.value)
                         }
-                    />
+                        />
+                    )
                 </div>
             ))}
             <Label htmlFor={command + '-reason'}>Reason</Label>
@@ -334,7 +344,7 @@ export default function RelationshipEditor({
                                 fields={[
                                     {
                                         name: 'artist_id',
-                                        label: 'Existing artist ID',
+                                        label: 'Existing artist',
                                         numeric: true,
                                     },
                                     {
@@ -414,7 +424,7 @@ export default function RelationshipEditor({
                                     },
                                     {
                                         name: 'recording_id',
-                                        label: 'Existing recording ID',
+                                        label: 'Existing recording',
                                         numeric: true,
                                     },
                                     {

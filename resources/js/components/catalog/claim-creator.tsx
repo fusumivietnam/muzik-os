@@ -1,5 +1,6 @@
 import { useForm } from '@inertiajs/react';
 import { useId, useState } from 'react';
+import RecordSelector from '@/components/catalog/record-selector';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -186,6 +187,15 @@ function ClaimForm({
                                 </option>
                             ))}
                         </select>
+                    ) : field.name === 'artist_id' ||
+                      field.name === 'billed_artist_id' ||
+                      field.name === 'asserted_recording_id' ? (
+                        <RecordSelector
+                            id={prefix + field.name}
+                            type={field.name === 'asserted_recording_id' ? 'recordings' : 'artists'}
+                            value={String(form.data[field.name])}
+                            onChange={(value) => form.setData(field.name, value)}
+                        />
                     ) : (
                         <Input
                             id={prefix + field.name}
