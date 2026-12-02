@@ -51,7 +51,10 @@ class CatalogHttpTest extends TestCase
                 ->where('records.total', 26)
                 ->where('records.per_page', 25)
                 ->has('records.data', 25)
-                ->where('records.data.0.name', 'Synthetic paginated artist'));
+                ->where('records.data.0.name', 'Synthetic paginated artist')
+                ->where('records.data.0.sequence', 0)
+                ->where('records.data.0.has_current_verification', false)
+                ->where('records.data.0.has_eligible_publication', false));
     }
 
     public function test_adm_07_catalog_index_accepts_stable_id_search(): void
@@ -282,6 +285,12 @@ class CatalogHttpTest extends TestCase
         $claim = MetadataClaim::query()->firstOrFail();
         $this->postJson($url.'/provenance/evidence', ['claim_type' => 'metadata', 'claim_id' => $claim->id, 'source_id' => $source->id, 'locator' => 'Synthetic', 'stance' => 'supports', 'expected' => 1, 'reason' => 'Test'])->assertRedirect();
         $verification = $publication->verify($reviewer, $claim, 'accepted', 'Test');
+        $indexUrl = '/admin/catalog/artists?q='.$artist->id;
+        $this->get($indexUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('records.data.0.sequence', 2)
+            ->where('records.data.0.has_current_verification', true)
+            ->where('records.data.0.has_eligible_publication', false)
+            ->missing('records.data.0.payload'));
         $manifest = ['verification_ids' => [$verification->id]];
         $this->actingAs($reviewer)->postJson($url.'/revisions', $manifest)->assertForbidden();
         $this->actingAs($editor)->postJson('/admin/catalog/artists/'.$other->id.'/revisions', $manifest)->assertUnprocessable();
@@ -306,7 +315,13 @@ class CatalogHttpTest extends TestCase
             ->where('revisions.0.status', 'published')
             ->where('revisions.0.sequence', 3)
             ->where('published.fields.display_name', 'Synthetic publication'));
+        $this->get($indexUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('records.data.0.has_current_verification', true)
+            ->where('records.data.0.has_eligible_publication', true));
         $this->postJson($command, array_replace($input, ['action' => 'withdrawn', 'expected' => 3]))->assertRedirect();
+        $this->get($indexUrl)->assertInertia(fn (Assert $page) => $page
+            ->where('records.data.0.has_current_verification', true)
+            ->where('records.data.0.has_eligible_publication', false));
         $this->get($url)->assertInertia(fn (Assert $page) => $page
             ->where('revisions.0.status', 'withdrawn')->where('published', null));
     }

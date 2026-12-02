@@ -10,7 +10,13 @@ type Props = {
     q: string;
     canEdit: boolean;
     records: {
-        data: { id: number; name: string }[];
+        data: {
+            id: number;
+            name: string;
+            sequence: number;
+            has_current_verification: boolean;
+            has_eligible_publication: boolean;
+        }[];
         prev_page_url: string | null;
         next_page_url: string | null;
     };
@@ -112,14 +118,24 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                 {records.data.map((record) => (
                     <Link
                         key={record.id}
-                        className="flex flex-wrap gap-2 p-4 hover:bg-muted focus-visible:outline-ring"
+                        className="grid gap-2 p-4 hover:bg-muted focus-visible:outline-ring"
                         href={base + '/' + record.id}
                     >
-                        <span className="text-muted-foreground">
-                            #{record.id}
+                        <span className="text-sm text-muted-foreground">
+                            #{record.id} · Version {record.sequence}
                         </span>
                         <span className="min-w-0 font-medium break-words">
                             {record.name}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                            {record.has_current_verification
+                                ? 'Has current verified claim'
+                                : 'No current verified claim'}
+                        </span>
+                        <span className="text-sm">
+                            {record.has_eligible_publication
+                                ? 'Eligible publication'
+                                : 'No eligible publication'}
                         </span>
                     </Link>
                 ))}

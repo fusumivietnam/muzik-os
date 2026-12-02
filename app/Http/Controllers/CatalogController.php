@@ -18,6 +18,7 @@ use App\Services\Catalog\CatalogMutationService;
 use App\Services\Catalog\CatalogTransaction;
 use App\Services\Catalog\PublicationService;
 use DomainException;
+use Generator;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -51,12 +52,35 @@ class CatalogController extends Controller
             });
         }
 
+        $records = CatalogTransaction::run(fn () => $query->orderBy('id')->paginate(25)->withQueryString()
+            ->through(fn (Artist|Release|Recording $entity) => $this->indexRow($entity)));
+
         return Inertia::render('catalog/index', [
             'type' => $type,
             'q' => $q,
-            'records' => $query->orderBy('id')->paginate(25)->withQueryString(),
+            'records' => $records,
             'canEdit' => Gate::allows('catalog.edit'),
         ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function indexRow(Artist|Release|Recording $entity): array
+    {
+        $hasCurrentVerification = false;
+        foreach ($this->claims($entity) as $claim) {
+            if ($this->publication->verificationState($claim)['current']) {
+                $hasCurrentVerification = true;
+                break;
+            }
+        }
+
+        return [
+            'id' => $entity->id,
+            'name' => $entity->getAttribute('name'),
+            'sequence' => $this->mutations->sequence($entity),
+            'has_current_verification' => $hasCurrentVerification,
+            'has_eligible_publication' => $this->publication->eligibleProjection($entity) !== null,
+        ];
     }
 
     public function show(string $type, int $id): Response
@@ -98,8 +122,8 @@ class CatalogController extends Controller
         });
     }
 
-    /** @return list<array<string, mixed>> */
-    private function assertions(Artist|Release|Recording $entity): array
+    /** @return Generator<int, MetadataClaim|RelationshipClaim|Credit> */
+    private function claims(Artist|Release|Recording $entity): Generator
     {
         $metadata = MetadataClaim::query()->where($this->mutations->target($entity));
         $relationships = RelationshipClaim::query();
@@ -109,17 +133,23 @@ class CatalogController extends Controller
             $relationships->where($entity instanceof Release ? 'release_id' : 'recording_id', $entity->id);
         }
 
-        $result = [];
-        foreach ($metadata->orderBy('id')->get() as $claim) {
-            $result[] = $this->assertionRow($claim, 'metadata', $claim->field, $claim->asserted_value);
-        }
-        foreach ($relationships->orderBy('id')->get() as $claim) {
-            $result[] = $this->assertionRow($claim, 'relationship', $claim->kind, $claim->only($claim->getFillable()));
-        }
+        yield from $metadata->orderBy('id')->get();
+        yield from $relationships->orderBy('id')->get();
         if (! $entity instanceof Artist) {
-            foreach ($entity->credits()->orderBy('id')->get() as $claim) {
-                $result[] = $this->assertionRow($claim, 'credit', 'Credit', $claim->only(['artist_id', 'credit_role_id']));
-            }
+            yield from $entity->credits()->orderBy('id')->get();
+        }
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function assertions(Artist|Release|Recording $entity): array
+    {
+        $result = [];
+        foreach ($this->claims($entity) as $claim) {
+            $result[] = match (true) {
+                $claim instanceof MetadataClaim => $this->assertionRow($claim, 'metadata', $claim->field, $claim->asserted_value),
+                $claim instanceof RelationshipClaim => $this->assertionRow($claim, 'relationship', $claim->kind, $claim->only($claim->getFillable())),
+                default => $this->assertionRow($claim, 'credit', 'Credit', $claim->only(['artist_id', 'credit_role_id'])),
+            };
         }
 
         return $result;
