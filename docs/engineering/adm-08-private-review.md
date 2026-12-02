@@ -2,7 +2,30 @@
 
 Status: owner approved private synthetic-only preview on 2026-12-03. This is an operator runbook, not evidence of a running preview or human acceptance. Refs #11 / #12 and the [approved acceptance specification](../content/catalog-administration-schema.md).
 
-## Isolation prerequisites
+## Codespaces (approved 2026-12-03)
+
+Use the repository's `r1/11-catalog-administration` branch, not main. Before creating a Codespace, verify personal included compute/storage quota and billing controls in GitHub Settings; only proceed if overage spending is blocked. Choose the smallest offered machine (2 cores where available), no prebuilds, and short idle timeout. Do not create more than one review Codespace. Stop when idle; storage still counts while stopped. Do not delete an existing Codespace or its data without owner approval.
+
+The committed `.devcontainer` configuration starts a dedicated PHP/Node app container and PostgreSQL 18 service with a private Compose network and no published database port. Database trust authentication is for the isolated synthetic-only network, not a production configuration. No secrets are committed. Setup is explicit, not a post-create deployment.
+
+In the Codespace terminal, check the checkout SHA and execute:
+
+```sh
+git rev-parse HEAD
+bash .devcontainer/bootstrap.sh
+```
+
+Bootstrap refuses existing .env/config cache or nonempty review database, installs locked dependencies, migrates, builds and invokes only the guarded ADM-08 seeder. Four random local-only synthetic login passwords are generated in `/tmp/muzik-adm08-credentials` (mode 0600); inspect privately in the terminal and never paste them into chat, GitHub, screenshots or logs. Do not rerun bootstrap on a populated environment. If setup fails midway, report the stage and diagnostic; do not reset or wipe the database.
+
+In the Ports tab verify port 8000 is Private (GitHub authentication required), never Public or Organization. Start the app only after this check:
+
+```sh
+php artisan serve --host=0.0.0.0 --port=8000
+```
+
+The bind is inside the isolated container; there is no host-port mapping. Open the private forwarded HTTPS URL from the Ports tab. Verify login and asset loading; forwarded HTTPS redirects must be tested in the actual runtime. If any port is public, stop the server immediately. Stop the server and Codespace after review. No CI deployment or external tunnel.
+
+## Local alternative: isolation prerequisites
 
 Use a dedicated disposable checkout of the exact reviewed PR head and a new empty PostgreSQL 18 database named `muzik_adm08`, with a locally provisioned database account restricted to that database. Do not use the application VPS, production database, shared staging data, tunnels, public ingress, GitHub Pages or public workflow artifacts. Use the PHP 8.5 / Node 24 candidate runtime already exercised by CI. No new dependencies or hosting services are required by this runbook. The operator must have an authorized local runtime and browser.
 
