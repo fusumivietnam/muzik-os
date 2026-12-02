@@ -5,6 +5,8 @@ namespace Tests\Feature\Catalog;
 use App\Models\Artist;
 use App\Models\CatalogMutationEvent;
 use App\Models\CatalogRevision;
+use App\Models\ClaimVerification;
+use App\Models\Evidence;
 use App\Models\Recording;
 use App\Models\RelationshipClaim;
 use App\Models\Release;
@@ -204,6 +206,74 @@ class CatalogAdministrationTest extends TestCase
         $this->assertSame('supported', $claim->evidenceSummary());
         $this->assertSame('unverified', $conflict->evidenceSummary());
         $this->assertSame(0, $claim->verifications()->count());
+    }
+
+    public function test_adm_04_relationship_targets_enforce_foreign_keys_and_three_way_xor(): void
+    {
+        $m = $this->mutations();
+        $owner = $this->actor();
+        $artist = Artist::factory()->create();
+        $source = $this->source($owner);
+        $release = Release::factory()->create();
+        $otherRelease = Release::factory()->create();
+        $recording = Recording::factory()->create();
+        $track = $m->saveTrack($owner, $release, 0, null, $recording->id, 1, 1, null, 'Test');
+        $values = ['kind' => 'track_placement', 'track_id' => $track->id, 'release_id' => $release->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => 1];
+        $claim = RelationshipClaim::query()->create($values);
+        $this->blocked(fn () => RelationshipClaim::query()->create($values), QueryException::class);
+        $this->blocked(fn () => RelationshipClaim::query()->create(array_replace($values, ['release_id' => $otherRelease->id])), QueryException::class);
+        $this->blocked(fn () => RelationshipClaim::query()->create(['kind' => 'release_billing', 'release_id' => $release->id, 'billed_artist_id' => $artist->id, 'asserted_position' => 1]), QueryException::class);
+        $metadata = $m->addMetadataClaim($owner, $release, 1, 'title', 'Synthetic title', 'Test');
+        $evidence = ['source_id' => $source->id, 'relationship_claim_id' => $claim->id, 'locator' => 'Synthetic entry', 'stance' => 'supports'];
+        $this->blocked(fn () => Evidence::query()->create(array_replace($evidence, ['metadata_claim_id' => $metadata->id])), QueryException::class);
+        $this->blocked(fn () => Evidence::query()->create(array_replace($evidence, ['relationship_claim_id' => null])), QueryException::class);
+        $m->addEvidence($owner, $release, 2, $claim, $source, 'Synthetic entry', 'supports', 'Test');
+        $this->blocked(fn () => Evidence::query()->create($evidence), QueryException::class);
+        $verification = $this->publication()->verify($owner, $claim, 'accepted', 'Test');
+        $attributes = $verification->only($verification->getFillable());
+        $this->blocked(fn () => ClaimVerification::query()->create(array_replace($attributes, ['metadata_claim_id' => $metadata->id])), QueryException::class);
+        $this->blocked(fn () => ClaimVerification::query()->create(array_replace($attributes, ['relationship_claim_id' => null])), QueryException::class);
+        $this->assertSame(1, $claim->evidence()->count());
+        $this->assertSame(1, $claim->verifications()->count());
+        $this->assertSame(0, $metadata->evidence()->count());
+    }
+
+    public function test_adm_05_relationship_verification_fails_closed_after_rights_expiry_and_denial(): void
+    {
+        $m = $this->mutations();
+        $p = $this->publication();
+        $owner = $this->actor();
+        $artist = Artist::factory()->create();
+        $source = Source::factory()->create();
+        $reference = $p->recordRights($owner, $source, 'reference_metadata', 'allowed', 'Synthetic only', 'Test');
+        $extraction = $p->recordRights($owner, $source, 'factual_extraction', 'allowed', 'Synthetic only', 'Test', null, now()->addHour());
+        $name = $this->nameVerification($owner, $artist, $source, 'Synthetic artist');
+        $alias = $m->addAlias($owner, $artist, $m->sequence($artist), 'Synthetic alias', 'Test');
+        $claim = $m->addRelationshipClaim($owner, $artist, $m->sequence($artist), ['kind' => 'alias', 'artist_alias_id' => $alias->id, 'asserted_alias' => $alias->name], 'Test');
+        $id = $this->relationshipVerification($owner, $artist, $source, $claim);
+        $revision = $p->createDraft($owner, $artist, [$name, $id], 2);
+        $this->publish($owner, $revision);
+        $state = $p->verificationState($claim);
+        $this->assertTrue($state['current']);
+        $this->assertNotNull($p->eligibleProjection($artist));
+
+        $this->travel(2)->hours();
+        try {
+            $this->assertFalse($p->verificationState($claim)['current']);
+            $this->assertFalse($p->verificationState($claim)['rights_ready']);
+            $this->assertNull($p->eligibleProjection($artist));
+            $this->blocked(fn () => $p->verify($owner, $claim, 'accepted', 'Stale review', $state['token']), CatalogConflict::class);
+            $p->recordRights($owner, $source, 'factual_extraction', 'allowed', 'Synthetic renewal', 'Test', $extraction->id);
+            $this->assertFalse($p->verificationState($claim)['current']);
+            $this->assertTrue($p->verificationState($claim)['rights_ready']);
+            $p->verify($owner, $claim, 'accepted', 'Fresh review');
+            $this->assertTrue($p->verificationState($claim)['current']);
+            $p->recordRights($owner, $source, 'reference_metadata', 'denied', 'Synthetic denial', 'Test', $reference->id);
+            $this->assertFalse($p->verificationState($claim)['current']);
+            $this->assertNull($p->eligibleProjection($artist));
+        } finally {
+            $this->travelBack();
+        }
     }
 
     public function test_adm_06_catalog_lock_serializes_independent_postgres_connections(): void
