@@ -20,6 +20,70 @@ class CatalogHttpTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_adm_01_all_catalog_endpoints_deny_unauthorized_sessions(): void
+    {
+        $artist = Artist::factory()->create();
+        $base = '/admin/catalog/artists';
+        $detail = $base.'/'.$artist->id;
+        $endpoints = [
+            ['GET', '/admin/catalog'],
+            ['GET', $detail],
+            ['GET', '/admin/catalog/lookup/artists?q=Synthetic'],
+            ['POST', $base],
+            ['PATCH', $detail],
+            ['POST', $detail.'/relationships/alias'],
+            ['POST', $detail.'/provenance/metadata-claim'],
+            ['POST', $detail.'/verification'],
+            ['POST', $detail.'/revisions'],
+            ['POST', $detail.'/revisions/1/transition'],
+        ];
+
+        foreach ($endpoints as [$method, $url]) {
+            $this->json($method, $url)->assertUnauthorized();
+        }
+        foreach ([User::factory()->create(), User::factory()->unverified()->create(['catalog_role' => 'owner'])] as $user) {
+            $this->actingAs($user);
+            foreach ($endpoints as [$method, $url]) {
+                $this->json($method, $url)->assertForbidden();
+            }
+        }
+    }
+
+    public function test_adm_01_internal_capabilities_match_each_role(): void
+    {
+        $artist = Artist::factory()->create();
+        $url = '/admin/catalog/artists/'.$artist->id;
+
+        foreach ([
+            'editor' => [true, false, false],
+            'reviewer' => [false, true, false],
+            'publisher' => [false, false, true],
+            'owner' => [true, true, true],
+        ] as $role => [$edit, $review, $publish]) {
+            $this->actingAs(User::factory()->create(['catalog_role' => $role]));
+            $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page
+                ->where('canEdit', $edit)
+                ->where('canReview', $review)
+                ->where('canPublish', $publish));
+            if (! $edit) {
+                $this->patchJson($url, [])->assertForbidden();
+                $this->postJson($url.'/relationships/alias', [])->assertForbidden();
+                $this->postJson($url.'/provenance/metadata-claim', [])->assertForbidden();
+                $this->postJson($url.'/revisions', [])->assertForbidden();
+            }
+            if (! $review) {
+                $this->postJson($url.'/verification', [])->assertForbidden();
+            }
+            foreach (['submitted' => $edit, 'accepted' => $review, 'rejected' => $review, 'published' => $publish, 'withdrawn' => $publish] as $action => $allowed) {
+                if (! $allowed) {
+                    $this->postJson($url.'/revisions/1/transition', ['action' => $action, 'expected' => 0, 'expected_active_revision' => null, 'reason' => 'Synthetic test'])->assertForbidden();
+                }
+            }
+        }
+        $this->assertSame(0, CatalogMutationEvent::query()->count());
+        $this->assertSame(0, CatalogRevision::query()->count());
+    }
+
     public function test_adm_07_internal_catalog_authorization_and_metadata(): void
     {
         $this->get('/admin/catalog')->assertRedirect(route('login'));
