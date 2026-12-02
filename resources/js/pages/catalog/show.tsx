@@ -38,6 +38,7 @@ type Props = {
         action: string;
         reason: string;
         occurred_at: string;
+        changed_sections: string[];
     }[];
     assertions: Assertion[];
     creditRoles: CreditRoleOption[];
@@ -232,6 +233,12 @@ function CatalogDetail({
                                 <time dateTime={event.occurred_at}>
                                     {event.occurred_at}
                                 </time>
+                            </p>
+                            <p>
+                                {event.changed_sections.length > 0
+                                    ? 'Changed: ' +
+                                      event.changed_sections.join(', ')
+                                    : 'No working fields changed.'}
                             </p>
                             <p className="break-words">{event.reason}</p>
                         </li>

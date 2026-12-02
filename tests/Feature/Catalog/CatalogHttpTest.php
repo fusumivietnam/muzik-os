@@ -152,7 +152,9 @@ class CatalogHttpTest extends TestCase
                 ->where('history.0.sequence', 2)
                 ->where('history.0.actor_id', $editor->id)
                 ->where('history.0.reason', 'Updated A')
+                ->where('history.0.changed_sections', ['metadata'])
                 ->where('history.1.reason', 'Created A')
+                ->where('history.1.changed_sections', ['metadata'])
                 ->missing('history.0.before_snapshot')
                 ->missing('history.0.after_snapshot'));
         $this->actingAs(User::factory()->create())->get($url)->assertForbidden();
@@ -187,6 +189,10 @@ class CatalogHttpTest extends TestCase
         $this->postJson('/admin/catalog/artists/'.$other->id.'/provenance/relationship-claim', array_replace($relationship, ['expected' => 0]))->assertUnprocessable();
         $this->get('/admin/catalog/artists/'.$artist->id)->assertInertia(fn (Assert $page) => $page->where('sequence', 4)
             ->has('assertions', 2)
+            ->where('history.0.changed_sections', ['provenance'])
+            ->where('history.1.changed_sections', ['aliases'])
+            ->where('history.2.changed_sections', ['provenance'])
+            ->missing('history.0.after_snapshot')
             ->where('assertions.0.type', 'metadata')
             ->where('assertions.0.evidence_status', 'supported')
             ->where('assertions.0.latest_decision', null)

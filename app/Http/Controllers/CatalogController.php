@@ -75,7 +75,17 @@ class CatalogController extends Controller
                     ->where($this->mutations->target($entity))
                     ->orderByDesc('sequence')
                     ->limit(25)
-                    ->get(['sequence', 'actor_id', 'action', 'reason', 'occurred_at']),
+                    ->get(['sequence', 'actor_id', 'action', 'reason', 'occurred_at', 'before_snapshot', 'after_snapshot'])
+                    ->map(function (CatalogMutationEvent $event) {
+                        $sections = [];
+                        foreach (['metadata', 'aliases', 'billing', 'tracks', 'added'] as $section) {
+                            if (($event->before_snapshot[$section] ?? []) !== ($event->after_snapshot[$section] ?? [])) {
+                                $sections[] = $section === 'added' ? 'provenance' : $section;
+                            }
+                        }
+
+                        return $event->only(['sequence', 'actor_id', 'action', 'reason', 'occurred_at']) + ['changed_sections' => $sections];
+                    }),
                 'assertions' => $this->assertions($entity),
                 'creditRoles' => ! $entity instanceof Artist && Gate::allows('catalog.edit') ? CreditRole::query()->orderBy('label')->get(['id', 'label']) : [],
                 'sources' => Gate::allows('catalog.edit') ? Source::query()->orderBy('id')->limit(100)->get(['id', 'title']) : [],

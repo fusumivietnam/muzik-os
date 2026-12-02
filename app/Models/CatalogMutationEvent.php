@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $actor_id
  * @property string $action
  * @property string $reason
+ * @property array<string, mixed> $before_snapshot
+ * @property array<string, mixed> $after_snapshot
  */
 #[Fillable(['artist_id', 'release_id', 'recording_id', 'sequence', 'actor_id', 'action', 'reason', 'before_snapshot', 'after_snapshot', 'occurred_at'])]
 class CatalogMutationEvent extends Model
