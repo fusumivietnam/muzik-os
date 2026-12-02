@@ -80,7 +80,7 @@ function AddRelationship({
                             form.setData(field.name, event.target.value)
                         }
                         />
-                    )
+                    )}
                 </div>
             ))}
             <Label htmlFor={command + '-reason'}>Reason</Label>
