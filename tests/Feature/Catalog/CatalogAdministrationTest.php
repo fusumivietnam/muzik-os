@@ -317,6 +317,50 @@ class CatalogAdministrationTest extends TestCase
         }
     }
 
+    public function test_adm_05_v2_manifest_rejects_conflicting_slots_and_excludes_unselected_claims(): void
+    {
+        $m = $this->mutations();
+        $p = $this->publication();
+        $owner = $this->actor();
+        $source = $this->source($owner);
+        $release = Release::factory()->create();
+        $artist = Artist::factory()->create();
+        $other = Artist::factory()->create();
+        $recording = Recording::factory()->create();
+        $name = $this->nameVerification($owner, $release, $source, 'Synthetic release');
+        $m->addBilling($owner, $release, $m->sequence($release), $artist->id, 1, 'Test');
+        $m->addBilling($owner, $release, $m->sequence($release), $other->id, 2, 'Test');
+        $billing = $m->addRelationshipClaim($owner, $release, $m->sequence($release), ['kind' => 'release_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1], 'Test');
+        $conflictingBilling = $m->addRelationshipClaim($owner, $release, $m->sequence($release), ['kind' => 'release_billing', 'billed_artist_id' => $other->id, 'asserted_position' => 1], 'Test');
+        $billingId = $this->relationshipVerification($owner, $release, $source, $billing);
+        $conflictingBillingId = $this->relationshipVerification($owner, $release, $source, $conflictingBilling);
+        $first = $m->saveTrack($owner, $release, $m->sequence($release), null, $recording->id, 1, 1, null, 'Test');
+        $second = $m->saveTrack($owner, $release, $m->sequence($release), null, $recording->id, 1, 2, null, 'Test');
+        $values = ['kind' => 'track_placement', 'track_id' => $first->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => 1];
+        $firstClaim = $m->addRelationshipClaim($owner, $release, $m->sequence($release), $values, 'Test');
+        $secondClaim = $m->addRelationshipClaim($owner, $release, $m->sequence($release), array_replace($values, ['track_id' => $second->id, 'asserted_position' => 2]), 'Test');
+        $conflictingTrack = $m->addRelationshipClaim($owner, $release, $m->sequence($release), array_replace($values, ['track_id' => $second->id]), 'Test');
+        $firstId = $this->relationshipVerification($owner, $release, $source, $firstClaim);
+        $secondId = $this->relationshipVerification($owner, $release, $source, $secondClaim);
+        $conflictingTrackId = $this->relationshipVerification($owner, $release, $source, $conflictingTrack);
+        $manifest = [$name, $billingId, $firstId, $secondId];
+
+        $this->blocked(fn () => $p->createDraft($owner, $release, [...$manifest, $conflictingBillingId], 2), DomainException::class);
+        $this->blocked(fn () => $p->createDraft($owner, $release, [$name, $billingId, $firstId, $conflictingTrackId], 2), DomainException::class);
+        $this->blocked(fn () => $p->createDraft($owner, $release, [...$manifest, $conflictingTrackId], 2), DomainException::class);
+        $this->assertSame(0, $release->revisions()->count());
+        $revision = $p->createDraft($owner, $release, $manifest, 2);
+        $payload = $revision->payload;
+        $this->assertSame(['title' => 'Synthetic release'], $payload['fields']);
+        $this->assertCount(1, $payload['billing']);
+        $this->assertSame($artist->id, $payload['billing'][0]['artist_id']);
+        $this->assertSame(1, $payload['billing'][0]['position']);
+        $this->assertSame([$recording->id, $recording->id], array_column($payload['tracks'], 'recording_id'));
+        $this->assertSame([1, 2], array_column($payload['tracks'], 'position'));
+        $this->assertSame([], $payload['credits']);
+        $this->assertEqualsCanonicalizing(['schema', 'entity_id', 'fields', 'credits', 'billing', 'tracks'], array_keys($payload));
+    }
+
     public function test_adm_05_and_06_v2_publication_isolated_from_working_order_and_dependencies(): void
     {
         $m = $this->mutations();
