@@ -192,9 +192,15 @@ function ClaimForm({
                       field.name === 'asserted_recording_id' ? (
                         <RecordSelector
                             id={prefix + field.name}
-                            type={field.name === 'asserted_recording_id' ? 'recordings' : 'artists'}
+                            type={
+                                field.name === 'asserted_recording_id'
+                                    ? 'recordings'
+                                    : 'artists'
+                            }
                             value={String(form.data[field.name])}
-                            onChange={(value) => form.setData(field.name, value)}
+                            onChange={(value) =>
+                                form.setData(field.name, value)
+                            }
                         />
                     ) : (
                         <Input

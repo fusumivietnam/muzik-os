@@ -61,24 +61,31 @@ function AddRelationship({
                     <Label htmlFor={command + '-' + field.name}>
                         {field.label}
                     </Label>
-                    {field.name === 'artist_id' || field.name === 'recording_id' ? (
+                    {field.name === 'artist_id' ||
+                    field.name === 'recording_id' ? (
                         <RecordSelector
                             id={command + '-' + field.name}
-                            type={field.name === 'artist_id' ? 'artists' : 'recordings'}
+                            type={
+                                field.name === 'artist_id'
+                                    ? 'artists'
+                                    : 'recordings'
+                            }
                             value={String(form.data[field.name])}
-                            onChange={(value) => form.setData(field.name, value)}
+                            onChange={(value) =>
+                                form.setData(field.name, value)
+                            }
                         />
                     ) : (
                         <Input
-                        id={command + '-' + field.name}
-                        type={field.numeric ? 'number' : 'text'}
-                        min={field.numeric ? 1 : undefined}
-                        step={field.numeric ? 1 : undefined}
-                        required={!field.optional}
-                        value={form.data[field.name]}
-                        onChange={(event) =>
-                            form.setData(field.name, event.target.value)
-                        }
+                            id={command + '-' + field.name}
+                            type={field.numeric ? 'number' : 'text'}
+                            min={field.numeric ? 1 : undefined}
+                            step={field.numeric ? 1 : undefined}
+                            required={!field.optional}
+                            value={form.data[field.name]}
+                            onChange={(event) =>
+                                form.setData(field.name, event.target.value)
+                            }
                         />
                     )}
                 </div>
