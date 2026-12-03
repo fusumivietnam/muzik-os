@@ -23,6 +23,8 @@ In the Ports tab verify port 8000 is Private (GitHub authentication required), n
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 
+For approved auto-start, first confirm port 8000 is Private in the Ports panel, then run `bash .devcontainer/start-preview.sh --enable` once. This saves a Codespace-specific opt-in in ignored `storage/adm08-autostart.key`. The same command starts the existing initialized app if needed. The devcontainer postStartCommand checks the opt-in, effective local configuration, existing synthetic accounts and built assets before starting; it never migrates, seeds, installs, builds, polls continuously or changes port visibility. If the existing port is busy it leaves the process alone. Verify visibility on every review; the script cannot independently inspect GitHub port visibility. Do not change it to Public or Organization. To disable future auto-start, remove only the local opt-in marker; stop the Codespace to stop its running processes. After pulling the devcontainer change, rebuild normally once to activate the lifecycle hook; do not use Full Rebuild or rerun bootstrap. If a rebuild loses existing initialization, auto-start skips rather than resetting anything.
+
 The bind is inside the isolated container; there is no host-port mapping. Open the private forwarded HTTPS URL from the Ports tab. Verify login and asset loading; forwarded HTTPS redirects must be tested in the actual runtime. If any port is public, stop the server immediately. Stop the server and Codespace after review. No CI deployment or external tunnel.
 
 ## Local alternative: isolation prerequisites
