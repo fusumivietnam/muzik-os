@@ -5,9 +5,7 @@
     "workspaceFolder": "/workspaces/muzik-os",
     "remoteUser": "root",
     "overrideCommand": false,
-    "forwardPorts": [
-        8000
-    ],
+    "forwardPorts": [8000],
     "portsAttributes": {
         "8000": {
             "label": "ADM-08 private review",
