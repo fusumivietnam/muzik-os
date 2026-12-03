@@ -111,8 +111,8 @@ jobs:
         if: ${{ failure() && steps.regression.outcome == 'failure' }}
         run: |
           npm run check:fix || true
-          git --no-pager diff --no-ext-diff -- resources/js
-          git restore --worktree -- resources/js
+          git --no-pager diff --no-ext-diff -- resources/js .devcontainer
+          git restore --worktree -- resources/js .devcontainer
 
       - name: Audit Composer dependencies
         id: composer_audit
