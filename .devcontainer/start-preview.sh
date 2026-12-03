@@ -11,23 +11,45 @@ marker=storage/adm08-autostart.key
 command -v flock >/dev/null || skip 'flock unavailable; start manually.'
 # Check the effective Laravel config and existing synthetic accounts without mutations.
 if ! ADM08_EXPECTED_URL="$expected_url" php -r '
-    require "vendor/autoload.php";
-    $app = require "bootstrap/app.php";
-    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-    if (! $app->environment("local") || config("app.debug") || ! config("app.key")
-        || config("app.url") !== getenv("ADM08_EXPECTED_URL")
-        || rtrim(asset(""), "/") !== getenv("ADM08_EXPECTED_URL")
-        || config("session.secure") !== true
-        || config("database.default") !== "pgsql"
-        || config("database.connections.pgsql.host") !== "db"
-        || (string) config("database.connections.pgsql.port") !== "5432"
-        || config("database.connections.pgsql.database") !== "muzik_adm08"
-        || config("database.connections.pgsql.username") !== "muzik_adm08"
-        || config("database.connections.pgsql.url") !== null) { exit(1); }
-    foreach (["owner", "editor", "reviewer", "publisher"] as $role) {
-        if (! App\Models\User::query()->where("email", $role."@example.invalid")->where("name", "SYNTHETIC ".$role)->where("catalog_role", $role)->exists()) { exit(1); }
+    try {
+        require "vendor/autoload.php";
+        $app = require "bootstrap/app.php";
+        $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+        $expected = getenv("ADM08_EXPECTED_URL");
+        $checks = [
+            "local environment" => $app->environment("local"),
+            "debug disabled" => ! config("app.debug"),
+            "app key present" => (bool) config("app.key"),
+            "app URL" => config("app.url") === $expected,
+            "asset URL" => rtrim(asset(""), "/") === $expected,
+            "secure session" => config("session.secure") === true,
+            "database driver" => config("database.default") === "pgsql",
+            "database host" => config("database.connections.pgsql.host") === "db",
+            "database port" => (string) config("database.connections.pgsql.port") === "5432",
+            "database name" => config("database.connections.pgsql.database") === "muzik_adm08",
+            "database user" => config("database.connections.pgsql.username") === "muzik_adm08",
+            "database URL absent" => config("database.connections.pgsql.url") === null,
+        ];
+        $failed = false;
+        foreach ($checks as $label => $ok) {
+            if (! $ok) {
+                fwrite(STDOUT, "ADM-08: failed check: ".$label.PHP_EOL);
+                $failed = true;
+            }
+        }
+        if ($failed) { exit(1); }
+        foreach (["owner", "editor", "reviewer", "publisher"] as $role) {
+            if (! App\Models\User::query()->where("email", $role."@example.invalid")->where("name", "SYNTHETIC ".$role)->where("catalog_role", $role)->exists()) {
+                fwrite(STDOUT, "ADM-08: synthetic account missing or mismatched: ".$role.PHP_EOL);
+                $failed = true;
+            }
+        }
+        exit($failed ? 1 : 0);
+    } catch (Throwable $e) {
+        fwrite(STDOUT, "ADM-08: configuration bootstrap or database query failed.".PHP_EOL);
+        exit(1);
     }
-' >/dev/null 2>&1; then
+' 2>/dev/null; then
     skip 'Review configuration/accounts not ready; no initialization attempted.'
 fi
 if [[ "${1:-}" == --enable ]]; then
