@@ -122,6 +122,41 @@ class CatalogHttpTest extends TestCase
                 ->where('records.data.0.has_eligible_publication', false));
     }
 
+    public function test_adm_07_focused_relationship_names_are_target_scoped_and_keep_stable_ids(): void
+    {
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $artist = Artist::factory()->create(['display_name' => 'Synthetic same name']);
+        $other = Artist::factory()->create(['display_name' => 'Synthetic same name']);
+        $release = Release::factory()->create();
+        $recording = Recording::factory()->create(['title' => 'Synthetic recording']);
+        $unrelated = Recording::factory()->create(['title' => 'Synthetic unrelated recording']);
+        $url = '/admin/catalog/releases/'.$release->id;
+
+        $this->actingAs($editor);
+        $this->postJson($url.'/relationships/billing', ['expected' => 0, 'reason' => 'Synthetic billing', 'artist_id' => $artist->id, 'position' => 1])->assertRedirect();
+        $this->postJson($url.'/relationships/track', ['expected' => 1, 'reason' => 'Synthetic track', 'recording_id' => $recording->id, 'medium_no' => 1, 'position' => 1])->assertRedirect();
+        $this->postJson($url.'/relationships/track', ['expected' => 2, 'reason' => 'Synthetic repeat', 'recording_id' => $recording->id, 'medium_no' => 1, 'position' => 3])->assertRedirect();
+
+        $this->actingAs(User::factory()->create(['catalog_role' => 'reviewer']))->get($url)->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canEdit', false)
+                ->where('sequence', 3)
+                ->has('artistNames', 1)
+                ->where('artistNames.'.$artist->id, 'Synthetic same name')
+                ->missing('artistNames.'.$other->id)
+                ->has('recordingNames', 1)
+                ->where('recordingNames.'.$recording->id, 'Synthetic recording')
+                ->missing('recordingNames.'.$unrelated->id)
+                ->where('working.billing.0.artist_id', $artist->id)
+                ->has('working.tracks', 2)
+                ->where('working.tracks.0.recording_id', $recording->id)
+                ->where('working.tracks.1.recording_id', $recording->id)
+                ->missing('working.artistNames')
+                ->missing('working.recordingNames'));
+
+        $this->assertSame(3, CatalogMutationEvent::query()->where('release_id', $release->id)->count());
+    }
+
     public function test_adm_07_catalog_index_accepts_stable_id_search(): void
     {
         $artist = Artist::factory()->create(['display_name' => 'Synthetic target']);
