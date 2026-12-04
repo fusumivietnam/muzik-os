@@ -50,4 +50,4 @@ npm run build
 MUZIK_ADM08_CREDENTIAL_FILE=/tmp/muzik-adm08-credentials php artisan db:seed --class=Adm08ReviewSeeder
 echo 'Synthetic login credentials are in /tmp/muzik-adm08-credentials (private to the container). Do not copy to GitHub or chat.'
 echo 'Bootstrap finished. Verify port 8000 is Private before starting the server.'
-echo 'Run: php artisan serve --host=0.0.0.0 --port=8000'
+echo 'Run: php artisan serve --host=0.0.0.0 --port=8000 --no-reload'

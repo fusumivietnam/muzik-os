@@ -67,11 +67,16 @@ if php -r '$s = @fsockopen("127.0.0.1", 8000, $errno, $error, 1); exit($s ? 0 : 
     skip 'Port 8000 already in use; existing process left unchanged.'
 fi
 log="$(mktemp /tmp/muzik-adm08-server.XXXXXXXX)"
-nohup php artisan serve --host=0.0.0.0 --port=8000 </dev/null >"$log" 2>&1 9>&- &
+# Preserve Codespaces environment in the HTTP child (Laravel ServeCommand filters it by default).
+nohup php artisan serve --host=0.0.0.0 --port=8000 --no-reload </dev/null >"$log" 2>&1 9>&- &
 pid=$!
 for attempt in {1..10}; do
     if curl -fs --max-time 2 -o /dev/null http://127.0.0.1:8000/up; then
-        printf 'ADM-08: server ready. Verify port 8000 remains Private. Log: %s\n' "$log"
+        redirect=$(curl -s --max-time 3 -o /dev/null -w '%{http_code} %{redirect_url}' http://127.0.0.1:8000/admin/catalog) || skip "Guest redirect probe failed; inspect $log."
+        if [[ "$redirect" != "302 $expected_url/login" ]]; then
+            skip "Server responds but canonical HTTPS guest redirect failed; inspect $log."
+        fi
+        printf 'ADM-08: server ready; HTTPS guest redirect verified. Verify port 8000 remains Private. Log: %s\n' "$log"
         exit 0
     fi
     kill -0 "$pid" 2>/dev/null || break
