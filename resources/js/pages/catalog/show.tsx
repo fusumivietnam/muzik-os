@@ -143,7 +143,7 @@ function CatalogDetail({
                                                 reason: '',
                                             };
                                             form.setData(next);
-                                            form.defaults(next);
+                                            form.setDefaults(next);
                                             form.clearErrors();
                                             setEditing(false);
                                         },
