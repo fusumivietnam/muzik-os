@@ -31,6 +31,8 @@ The bind is inside the isolated container; there is no host-port mapping. Open t
 
 The existing Compose volume is unchanged to avoid abandoning recoverable data. Codespaces preserves /workspaces across rebuilds; Docker volumes are not a sufficient backup (Full Rebuild can clear them). The operator-only database-review.sh stores logical archives outside the repository in a Codespace-specific directory under /workspaces, mode 0700; no upload or Git commit. Storage counts against included quota. Preserve archives; stop if quota is insufficient. No automatic backup schedule or keep-alive.
 
+The client must match PostgreSQL major 18. The image installs postgresql-client-18 from the official PostgreSQL signed APT repository. In an existing Bookworm review container with an older client, run `bash .devcontainer/upgrade-review-client.sh` explicitly before backup; this changes only client packages, not the database or its volume. Do not rebuild to upgrade before a verified backup.
+
 Before rebuild and after meaningful review mutations, run:
 
 ```sh
