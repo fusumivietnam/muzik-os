@@ -172,21 +172,63 @@ function OrderEditor({
                 Reorder {command === 'track-order' ? 'tracks' : 'billing'}
             </h3>
             {[...form.data.rows]
-                .sort((a, b) => (a.medium_no ?? 0) - (b.medium_no ?? 0) || a.position - b.position || a.id - b.id)
+                .sort(
+                    (a, b) =>
+                        (a.medium_no ?? 0) - (b.medium_no ?? 0) ||
+                        a.position - b.position ||
+                        a.id - b.id,
+                )
                 .map((row) => (
-                <div className="grid gap-2 sm:grid-cols-3" key={row.id}>
-                    <div className="min-w-0 self-center text-sm"><p className="break-words font-medium">{names[row.id] ?? "Record"}</p><p className="text-xs text-muted-foreground">#{row.id}</p></div>
-                    {row.medium_no !== undefined && (
+                    <div className="grid gap-2 sm:grid-cols-3" key={row.id}>
+                        <div className="min-w-0 self-center text-sm">
+                            <p className="font-medium break-words">
+                                {names[row.id] ?? 'Record'}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                #{row.id}
+                            </p>
+                        </div>
+                        {row.medium_no !== undefined && (
+                            <div className="grid gap-1">
+                                <Label htmlFor={command + '-medium-' + row.id}>
+                                    Medium
+                                </Label>
+                                <Input
+                                    id={command + '-medium-' + row.id}
+                                    type="number"
+                                    min={1}
+                                    required
+                                    value={row.medium_no}
+                                    onChange={(event) => {
+                                        setConfirmed(false);
+                                        form.setData(
+                                            'rows',
+                                            form.data.rows.map((item) =>
+                                                item.id === row.id
+                                                    ? {
+                                                          ...item,
+                                                          medium_no: Number(
+                                                              event.target
+                                                                  .value,
+                                                          ),
+                                                      }
+                                                    : item,
+                                            ),
+                                        );
+                                    }}
+                                />
+                            </div>
+                        )}
                         <div className="grid gap-1">
-                            <Label htmlFor={command + '-medium-' + row.id}>
-                                Medium
+                            <Label htmlFor={command + '-position-' + row.id}>
+                                Position
                             </Label>
                             <Input
-                                id={command + '-medium-' + row.id}
+                                id={command + '-position-' + row.id}
                                 type="number"
                                 min={1}
                                 required
-                                value={row.medium_no}
+                                value={row.position}
                                 onChange={(event) => {
                                     setConfirmed(false);
                                     form.setData(
@@ -195,7 +237,7 @@ function OrderEditor({
                                             item.id === row.id
                                                 ? {
                                                       ...item,
-                                                      medium_no: Number(
+                                                      position: Number(
                                                           event.target.value,
                                                       ),
                                                   }
@@ -204,60 +246,31 @@ function OrderEditor({
                                     );
                                 }}
                             />
-                        </div>
-                    )}
-                    <div className="grid gap-1">
-                        <Label htmlFor={command + '-position-' + row.id}>
-                            Position
-                        </Label>
-                        <Input
-                            id={command + '-position-' + row.id}
-                            type="number"
-                            min={1}
-                            required
-                            value={row.position}
-                            onChange={(event) => {
-                                setConfirmed(false);
-                                form.setData(
-                                    'rows',
-                                    form.data.rows.map((item) =>
-                                        item.id === row.id
-                                            ? {
-                                                  ...item,
-                                                  position: Number(
-                                                      event.target.value,
-                                                  ),
-                                              }
-                                            : item,
-                                    ),
-                                );
-                            }}
-                        />
-                        <div className="flex flex-wrap gap-1">
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                aria-label={'Move #' + row.id + ' up'}
-                                disabled={!neighbor(row, -1)}
-                                onClick={() => move(row, -1)}
-                            >
-                                Move up
-                            </Button>
-                            <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                aria-label={'Move #' + row.id + ' down'}
-                                disabled={!neighbor(row, 1)}
-                                onClick={() => move(row, 1)}
-                            >
-                                Move down
-                            </Button>
+                            <div className="flex flex-wrap gap-1">
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={'Move #' + row.id + ' up'}
+                                    disabled={!neighbor(row, -1)}
+                                    onClick={() => move(row, -1)}
+                                >
+                                    Move up
+                                </Button>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    aria-label={'Move #' + row.id + ' down'}
+                                    disabled={!neighbor(row, 1)}
+                                    onClick={() => move(row, 1)}
+                                >
+                                    Move down
+                                </Button>
+                            </div>
                         </div>
                     </div>
-                </div>
-            ))}
+                ))}
             <Label htmlFor={command + '-reason'}>Reason</Label>
             <Input
                 id={command + '-reason'}
@@ -480,7 +493,16 @@ export default function RelationshipEditor({
                                     base={base}
                                     sequence={sequence}
                                     command="track-order"
-                                    names={Object.fromEntries(working.tracks.map((row) => [row.id, row.display_title ?? recordingNames[row.recording_id] ?? "Recording"]))}
+                                    names={Object.fromEntries(
+                                        working.tracks.map((row) => [
+                                            row.id,
+                                            row.display_title ??
+                                                recordingNames[
+                                                    row.recording_id
+                                                ] ??
+                                                'Recording',
+                                        ]),
+                                    )}
                                     rows={working.tracks.map((row) => ({
                                         id: row.id,
                                         medium_no: row.medium_no,

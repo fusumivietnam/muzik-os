@@ -93,28 +93,51 @@ export default function RecordSelector({
                         setSelected(record);
                         onChange(String(record.id));
                         setRecords([]);
-                        setStatus("");
+                        setStatus('');
                     }}
                 >
                     {record.name} · #{record.id}
                 </Button>
             ))}
             {selected && value === String(selected.id) ? (
-                <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm"><span className="min-w-0 flex-1 break-words">{selected.name} · #{selected.id}</span><Button type="button" size="sm" variant="ghost" onClick={() => { setSelected(null); onChange(""); }}>Change selection</Button></div>
+                <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm">
+                    <span className="min-w-0 flex-1 break-words">
+                        {selected.name} · #{selected.id}
+                    </span>
+                    <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                            setSelected(null);
+                            onChange('');
+                        }}
+                    >
+                        Change selection
+                    </Button>
+                </div>
             ) : (
-                <div className="grid gap-1"><label className="text-xs text-muted-foreground" htmlFor={id + "-record-id"}>Or enter an exact record ID</label><Input
-                id={id + "-record-id"}
-                aria-label="Selected record ID"
-                type="number"
-                min={1}
-                step={1}
-                required
-                value={value}
-                onChange={(event) => {
-                    setSelected(null);
-                    onChange(event.target.value);
-                }}
-            /></div>
+                <div className="grid gap-1">
+                    <label
+                        className="text-xs text-muted-foreground"
+                        htmlFor={id + '-record-id'}
+                    >
+                        Or enter an exact record ID
+                    </label>
+                    <Input
+                        id={id + '-record-id'}
+                        aria-label="Selected record ID"
+                        type="number"
+                        min={1}
+                        step={1}
+                        required
+                        value={value}
+                        onChange={(event) => {
+                            setSelected(null);
+                            onChange(event.target.value);
+                        }}
+                    />
+                </div>
             )}
         </div>
     );

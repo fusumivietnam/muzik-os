@@ -90,7 +90,13 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                                     },
                                     reason: data.reason,
                                 }));
-                                form.post(base, { onSuccess: () => { form.reset(); form.clearErrors(); setCreating(false); } });
+                                form.post(base, {
+                                    onSuccess: () => {
+                                        form.reset();
+                                        form.clearErrors();
+                                        setCreating(false);
+                                    },
+                                });
                             }}
                         >
                             <Label htmlFor="new-name">Name or title</Label>

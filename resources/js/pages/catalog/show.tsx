@@ -111,7 +111,11 @@ function CatalogDetail({
                             open={editing}
                             onOpenChange={(open) => {
                                 if (open && !form.isDirty) {
-                                    form.setData({ metadata: working.metadata, expected: sequence, reason: "" });
+                                    form.setData({
+                                        metadata: working.metadata,
+                                        expected: sequence,
+                                        reason: '',
+                                    });
                                     form.clearErrors();
                                 }
                                 setEditing(open);
@@ -129,8 +133,15 @@ function CatalogDetail({
                                     }
                                     form.patch(base + '/' + id, {
                                         onSuccess: (page) => {
-                                            const saved = page.props.working as Props['working'];
-                                            const next = { metadata: saved.metadata, expected: Number(page.props.sequence), reason: '' };
+                                            const saved = page.props
+                                                .working as Props['working'];
+                                            const next = {
+                                                metadata: saved.metadata,
+                                                expected: Number(
+                                                    page.props.sequence,
+                                                ),
+                                                reason: '',
+                                            };
                                             form.setData(next);
                                             form.defaults(next);
                                             form.clearErrors();
