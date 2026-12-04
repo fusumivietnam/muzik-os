@@ -70,7 +70,7 @@ log="$(mktemp /tmp/muzik-adm08-server.XXXXXXXX)"
 nohup php artisan serve --host=0.0.0.0 --port=8000 </dev/null >"$log" 2>&1 9>&- &
 pid=$!
 for attempt in {1..10}; do
-    if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/up; then
+    if curl -fs --max-time 2 -o /dev/null http://127.0.0.1:8000/up; then
         printf 'ADM-08: server ready. Verify port 8000 remains Private. Log: %s\n' "$log"
         exit 0
     fi
