@@ -35,9 +35,7 @@ export default function TaskSheet({
                     <SheetTitle>{title}</SheetTitle>
                     <SheetDescription>{description}</SheetDescription>
                 </SheetHeader>
-                <div className="min-w-0 space-y-4 px-4 pb-8">
-                    {children}
-                </div>
+                <div className="min-w-0 space-y-4 px-4 pb-8">{children}</div>
             </SheetContent>
         </Sheet>
     );

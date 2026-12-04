@@ -314,17 +314,26 @@ export default function RelationshipEditor({
                     {working.aliases.length === 0 && <p>No aliases.</p>}
                     {working.aliases.map((alias) => (
                         <p className="text-sm break-words" key={alias.id}>
-                            {alias.name} <span className="text-muted-foreground">· #{alias.id}</span>
+                            {alias.name}{' '}
+                            <span className="text-muted-foreground">
+                                · #{alias.id}
+                            </span>
                         </p>
                     ))}
                     {canEdit && (
-                        <TaskSheet title="Edit aliases" action="Edit aliases" description="Add an alternative artist name.">
-                        <AddRelationship
-                            base={base}
-                            sequence={sequence}
-                            command="alias"
-                            fields={[{ name: 'name', label: 'Alias spelling' }]}
-                        />
+                        <TaskSheet
+                            title="Edit aliases"
+                            action="Edit aliases"
+                            description="Add an alternative artist name."
+                        >
+                            <AddRelationship
+                                base={base}
+                                sequence={sequence}
+                                command="alias"
+                                fields={[
+                                    { name: 'name', label: 'Alias spelling' },
+                                ]}
+                            />
                         </TaskSheet>
                     )}
                 </>
@@ -339,11 +348,19 @@ export default function RelationshipEditor({
                             key={row.artist_id}
                             href={'/admin/catalog/artists/' + row.artist_id}
                         >
-                            {row.position}. {artistNames[row.artist_id] ?? 'Artist'} <span className="text-muted-foreground">· #{row.artist_id}</span>
+                            {row.position}.{' '}
+                            {artistNames[row.artist_id] ?? 'Artist'}{' '}
+                            <span className="text-muted-foreground">
+                                · #{row.artist_id}
+                            </span>
                         </Link>
                     ))}
                     {canEdit && (
-                        <TaskSheet title="Edit artists" action="Edit artists" description="Select artists by name and manage billing order.">
+                        <TaskSheet
+                            title="Edit artists"
+                            action="Edit artists"
+                            description="Select artists by name and manage billing order."
+                        >
                             <AddRelationship
                                 base={base}
                                 sequence={sequence}
@@ -404,14 +421,22 @@ export default function RelationshipEditor({
                                             track.recording_id
                                         }
                                     >
-                                        {recordingNames[track.recording_id] ?? 'Recording'} <span className="text-muted-foreground">· #{track.recording_id}</span>
+                                        {recordingNames[track.recording_id] ??
+                                            'Recording'}{' '}
+                                        <span className="text-muted-foreground">
+                                            · #{track.recording_id}
+                                        </span>
                                     </Link>
                                 </div>
                             ))}
                         </div>
                     ))}
                     {canEdit && (
-                        <TaskSheet title="Edit tracks" action="Edit tracks" description="Select recordings and manage track placements and order.">
+                        <TaskSheet
+                            title="Edit tracks"
+                            action="Edit tracks"
+                            description="Select recordings and manage track placements and order."
+                        >
                             <AddRelationship
                                 base={base}
                                 sequence={sequence}

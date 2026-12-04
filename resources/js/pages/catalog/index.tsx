@@ -31,7 +31,12 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
     return (
         <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 p-4 md:p-8">
             <Head title="Catalog" />
-            <header className="grid gap-1"><h1 className="text-2xl font-semibold">Catalog</h1><p className="text-sm text-muted-foreground">Browse and manage music records.</p></header>
+            <header className="grid gap-1">
+                <h1 className="text-2xl font-semibold">Catalog</h1>
+                <p className="text-sm text-muted-foreground">
+                    Browse and manage music records.
+                </p>
+            </header>
             <nav aria-label="Catalog types" className="flex flex-wrap gap-2">
                 {['artists', 'releases', 'recordings'].map((item) => (
                     <Button
@@ -39,7 +44,9 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                         asChild
                         variant={type === item ? 'default' : 'outline'}
                     >
-                        <Link href={'/admin/catalog/' + item}>{item.charAt(0).toUpperCase() + item.slice(1)}</Link>
+                        <Link href={'/admin/catalog/' + item}>
+                            {item.charAt(0).toUpperCase() + item.slice(1)}
+                        </Link>
                     </Button>
                 ))}
             </nav>
@@ -51,9 +58,7 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                 }}
             >
                 <div className="grid min-w-0 flex-1 gap-2">
-                    <Label htmlFor="catalog-search">
-                        Search by name or ID
-                    </Label>
+                    <Label htmlFor="catalog-search">Search by name or ID</Label>
                     <Input
                         id="catalog-search"
                         value={query}
@@ -65,55 +70,62 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
             </form>
             {canEdit && (
                 <div className="flex justify-end">
-                    <TaskSheet title="Create record" action="New record" description="Add a working catalog record.">
-                <form
-                    className="grid gap-3"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        form.transform((data) => ({
-                            metadata: {
-                                [type === 'artists' ? 'display_name' : 'title']:
-                                    data.name,
-                            },
-                            reason: data.reason,
-                        }));
-                        form.post(base);
-                    }}
-                >
-                    <Label htmlFor="new-name">Name or title</Label>
-                    <Input
-                        id="new-name"
-                        required
-                        maxLength={255}
-                        value={form.data.name}
-                        onChange={(event) =>
-                            form.setData('name', event.target.value)
-                        }
-                    />
-                    <Label htmlFor="new-reason">Reason</Label>
-                    <Input
-                        id="new-reason"
-                        required
-                        maxLength={4000}
-                        value={form.data.reason}
-                        onChange={(event) =>
-                            form.setData('reason', event.target.value)
-                        }
-                    />
-                    {Object.entries(form.errors).map(([key, message]) => (
-                        <InputError key={key} message={message} />
-                    ))}
-                    <Button className="w-fit" disabled={form.processing}>
-                        Create
-                    </Button>
-                </form>
+                    <TaskSheet
+                        title="Create record"
+                        action="New record"
+                        description="Add a working catalog record."
+                    >
+                        <form
+                            className="grid gap-3"
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                form.transform((data) => ({
+                                    metadata: {
+                                        [type === 'artists'
+                                            ? 'display_name'
+                                            : 'title']: data.name,
+                                    },
+                                    reason: data.reason,
+                                }));
+                                form.post(base);
+                            }}
+                        >
+                            <Label htmlFor="new-name">Name or title</Label>
+                            <Input
+                                id="new-name"
+                                required
+                                maxLength={255}
+                                value={form.data.name}
+                                onChange={(event) =>
+                                    form.setData('name', event.target.value)
+                                }
+                            />
+                            <Label htmlFor="new-reason">Reason</Label>
+                            <Input
+                                id="new-reason"
+                                required
+                                maxLength={4000}
+                                value={form.data.reason}
+                                onChange={(event) =>
+                                    form.setData('reason', event.target.value)
+                                }
+                            />
+                            {Object.entries(form.errors).map(
+                                ([key, message]) => (
+                                    <InputError key={key} message={message} />
+                                ),
+                            )}
+                            <Button
+                                className="w-fit"
+                                disabled={form.processing}
+                            >
+                                Create
+                            </Button>
+                        </form>
                     </TaskSheet>
                 </div>
             )}
-            <section
-                aria-label="Working records"
-                className="divide-y border-y"
-            >
+            <section aria-label="Working records" className="divide-y border-y">
                 {records.data.length === 0 && (
                     <p className="p-4 text-muted-foreground">
                         No matching records.
@@ -126,22 +138,24 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                         href={base + '/' + record.id}
                     >
                         <div className="grid min-w-0 gap-1">
-                        <span className="min-w-0 font-medium break-words">
-                            {record.name}
-                        </span>
-                        <span className="text-xs text-muted-foreground">#{record.id} · Version {record.sequence}</span>
+                            <span className="min-w-0 font-medium break-words">
+                                {record.name}
+                            </span>
+                            <span className="text-xs text-muted-foreground">
+                                #{record.id} · Version {record.sequence}
+                            </span>
                         </div>
                         <div className="grid gap-1 text-sm sm:text-right">
-                        <span className="text-muted-foreground">
-                            {record.has_current_verification
-                                ? 'Has verified information'
-                                : 'No verified information'}
-                        </span>
-                        <span className="text-sm">
-                            {record.has_eligible_publication
-                                ? 'Eligible for publication'
-                                : 'Not currently eligible'}
-                        </span>
+                            <span className="text-muted-foreground">
+                                {record.has_current_verification
+                                    ? 'Has verified information'
+                                    : 'No verified information'}
+                            </span>
+                            <span className="text-sm">
+                                {record.has_eligible_publication
+                                    ? 'Eligible for publication'
+                                    : 'Not currently eligible'}
+                            </span>
                         </div>
                     </Link>
                 ))}
