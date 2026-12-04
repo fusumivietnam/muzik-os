@@ -27,6 +27,23 @@ For approved auto-start, first confirm port 8000 is Private in the Ports panel, 
 
 The bind is inside the isolated container; there is no host-port mapping. Open the private forwarded HTTPS URL from the Ports tab. Verify login and asset loading; forwarded HTTPS redirects must be tested in the actual runtime. If any port is public, stop the server immediately. Stop the server and Codespace after review. No CI deployment or external tunnel.
 
+## Explicit persistence and recovery (approved 2026-12-05)
+
+The existing Compose volume is unchanged to avoid abandoning recoverable data. Codespaces preserves /workspaces across rebuilds; Docker volumes are not a sufficient backup (Full Rebuild can clear them). The operator-only database-review.sh stores logical archives outside the repository in a Codespace-specific directory under /workspaces, mode 0700; no upload or Git commit. Storage counts against included quota. Preserve archives; stop if quota is insufficient. No automatic backup schedule or keep-alive.
+
+Before rebuild and after meaningful review mutations, run:
+
+```sh
+bash .devcontainer/database-review.sh status
+bash .devcontainer/database-review.sh backup
+```
+
+If schema is missing, do not rebuild again. Check existing Docker volumes read-only from an already authorized Docker host if available (docker volume ls / docker volume inspect); do not expose or mount the Docker socket, prune, remove, or attach an unknown volume to a running database. If an old volume exists, investigate recovery before initialization. If host access is unavailable, record the limitation; do not claim the old volume is gone. Check for a persistent archive with status. Restore only into an empty database using database-review.sh restore. If no recoverable archive/volume is available and the owner confirms that investigation is exhausted, run database-review.sh initialize-empty explicitly. This preserves .env and APP_KEY and runs only the existing migrations and guarded synthetic seeder. Nonempty schemas are refused. Never run either action from postStartCommand. Partial initialization failure requires diagnosis, not reset.
+
+Inspect credentials privately. A restored database retains its previous password hashes; a backup does not contain plaintext passwords. If the credential file is missing, handle synthetic credential recovery separately. Do not publish backup files, cookie headers or credentials.
+
+The app image sets C.UTF-8 and trusts only /workspaces/muzik-os in system Git configuration. Existing containers can use git config --global --add safe.directory /workspaces/muzik-os until a later safe rebuild. Do not rebuild merely to apply locale/Git fixes before recovery and backup.
+
 ## Local alternative: isolation prerequisites
 
 Use a dedicated disposable checkout of the exact reviewed PR head and a new empty PostgreSQL 18 database named `muzik_adm08`, with a locally provisioned database account restricted to that database. Do not use the application VPS, production database, shared staging data, tunnels, public ingress, GitHub Pages or public workflow artifacts. Use the PHP 8.5 / Node 24 candidate runtime already exercised by CI. No new dependencies or hosting services are required by this runbook. The operator must have an authorized local runtime and browser.

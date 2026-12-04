@@ -2,9 +2,12 @@ FROM node:24-bookworm AS node
 FROM composer:2 AS composer
 FROM php:8.5-cli-bookworm
 
+ENV LANG=C.UTF-8 LC_ALL=C.UTF-8
+
 RUN apt-get update && apt-get install -y --no-install-recommends git unzip libpq-dev libzip-dev libonig-dev libicu-dev libxml2-dev libcurl4-openssl-dev postgresql-client ca-certificates curl \
     && docker-php-ext-install pdo_pgsql zip intl bcmath pcntl \
     && rm -rf /var/lib/apt/lists/*
+RUN git config --system --add safe.directory /workspaces/muzik-os
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
 RUN ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
