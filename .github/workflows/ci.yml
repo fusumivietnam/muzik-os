@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
       postgres:
@@ -46,6 +46,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # upstream v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Require committed application lockfiles
         id: lockfiles
@@ -127,7 +128,32 @@ jobs:
           SESSION_SECURE_COOKIE: 'false'
         run: |
           php artisan db:seed --class=CatalogVisualSeeder --force
-          npx --no-install playwright test --config=playwright.config.mjs
+          # One-time initial capture only: the accepted application tree must match.
+          git diff --exit-code 05d65e08612c5c54e40a0163033378fd2841eeb2 HEAD -- app resources routes config public database/migrations
+          test ! -d tests/Browser/baselines
+          npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=missing
+          test "$(find tests/Browser/baselines -type f -name '*.png' | wc -l)" -eq 54
+          sha256sum tests/Browser/baselines/*.png
+
+      - name: Upload initial synthetic baseline candidate
+        if: ${{ steps.browser.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: catalog-baseline-candidate
+          path: tests/Browser/baselines/*.png
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Upload synthetic visual diff evidence
+        if: ${{ failure() && steps.browser.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: catalog-visual-diff
+          path: test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
 
       - name: Audit Composer dependencies
         id: composer_audit

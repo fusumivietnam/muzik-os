@@ -7,6 +7,16 @@ export default defineConfig({
     forbidOnly: true,
     timeout: 45_000,
     reporter: 'list',
+    snapshotPathTemplate: '{testDir}/baselines/{arg}{ext}',
+    expect: {
+        toHaveScreenshot: {
+            animations: 'disabled',
+            caret: 'hide',
+            scale: 'css',
+            maxDiffPixels: 0,
+            threshold: 0,
+        },
+    },
     use: {
         browserName: 'chromium',
         baseURL: 'http://127.0.0.1:8000',
