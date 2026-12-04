@@ -71,6 +71,15 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Generate approved Playwright lockfile diagnostic
+        # Temporary bootstrap: remove this step after committing npm's exact lockfile diff.
+        run: |
+          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @playwright/test@1.65.2
+          git --no-pager diff --no-ext-diff -- package.json package-lock.json
+          git restore --worktree -- package.json package-lock.json
+          echo 'Commit the generated lockfile diff before enabling browser tests.'
+          exit 1
+
       - name: Locate Composer download cache
         id: composer_cache_dir
         run: echo "path=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
