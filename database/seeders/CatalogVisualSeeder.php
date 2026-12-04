@@ -36,6 +36,16 @@ class CatalogVisualSeeder extends Seeder
                 'catalog_role' => 'owner',
                 'password' => 'synthetic-visual-ci-only',
             ]);
+            foreach ([1440, 390, 320] as $width) {
+                foreach (['light', 'dark'] as $theme) {
+                    User::factory()->create([
+                        'name' => 'SYNTHETIC owner',
+                        'email' => 'visual-'.$width.'-'.$theme.'@example.invalid',
+                        'catalog_role' => 'owner',
+                        'password' => 'synthetic-visual-ci-only',
+                    ]);
+                }
+            }
             $artist = Artist::factory()->create(['display_name' => 'SYNTHETIC — Nghệ sĩ trùng tên']);
             Artist::factory()->create(['display_name' => $artist->display_name]);
             Artist::factory()->create(['display_name' => 'SYNTHETIC — '.str_repeat('Tên tiếng Việt rất dài ', 7)]);

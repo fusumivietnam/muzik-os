@@ -11,7 +11,7 @@ for (const width of [1440, 390, 320]) {
             await page.goto('/login');
             await page
                 .getByLabel('Email address')
-                .fill('visual-owner@example.invalid');
+                .fill(`visual-${width}-${theme}@example.invalid`);
             await page.locator('#password').fill('synthetic-visual-ci-only');
             await page
                 .getByRole('button', { name: 'Log in', exact: true })
