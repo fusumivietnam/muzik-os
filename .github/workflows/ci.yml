@@ -71,15 +71,6 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
-      - name: Generate approved Playwright lockfile diagnostic
-        # Temporary bootstrap: remove this step after committing npm's exact lockfile diff.
-        run: |
-          npm install --package-lock-only --ignore-scripts --save-dev --save-exact @playwright/test@1.65.2
-          git --no-pager diff --no-ext-diff -- package.json package-lock.json
-          git restore --worktree -- package.json package-lock.json
-          echo 'Commit the generated lockfile diff before enabling browser tests.'
-          exit 1
-
       - name: Locate Composer download cache
         id: composer_cache_dir
         run: echo "path=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -123,6 +114,21 @@ jobs:
           git --no-pager diff --no-ext-diff -- resources/js .devcontainer
           git restore --worktree -- resources/js .devcontainer
 
+      - name: Install locked Chromium
+        id: chromium
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Run isolated catalog browser checks
+        id: browser
+        env:
+          MUZIK_VISUAL_CI: '1'
+          APP_URL: http://127.0.0.1:8000
+          APP_DEBUG: 'false'
+          SESSION_SECURE_COOKIE: 'false'
+        run: |
+          php artisan db:seed --class=CatalogVisualSeeder --force
+          npx --no-install playwright test --config=playwright.config.mjs
+
       - name: Audit Composer dependencies
         id: composer_audit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -149,6 +155,8 @@ jobs:
           BUILD: ${{ steps.build.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           REGRESSION: ${{ steps.regression.outcome }}
+          CHROMIUM: ${{ steps.chromium.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
           COMPOSER_AUDIT: ${{ steps.composer_audit.outcome }}
           NPM_AUDIT: ${{ steps.npm_audit.outcome }}
         run: |
@@ -158,7 +166,7 @@ jobs:
             printf 'Tested checkout SHA: `%s` (event SHA: `%s`)\n\n' "$(git rev-parse HEAD 2>/dev/null || echo unavailable)" "$GITHUB_SHA"
             echo '| Step | Outcome |'
             echo '| --- | --- |'
-            for step in CHECKOUT LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL MIGRATE BUILD CATALOG REGRESSION COMPOSER_AUDIT NPM_AUDIT; do
+            for step in CHECKOUT LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL MIGRATE BUILD CATALOG REGRESSION CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
               printf '| %s | %s |\n' "$step" "${!step:-not run}"
             done
             echo
