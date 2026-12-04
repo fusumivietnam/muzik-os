@@ -10,6 +10,7 @@ import RelationshipEditor from '@/components/catalog/relationship-editor';
 import RevisionPanel, {
     type Revision,
 } from '@/components/catalog/revision-panel';
+import TaskSheet from '@/components/catalog/task-sheet';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +32,8 @@ type Props = {
             display_title: string | null;
         }[];
     };
+    artistNames: Record<number, string>;
+    recordingNames: Record<number, string>;
     sequence: number;
     history: {
         sequence: number;
@@ -54,6 +57,8 @@ function CatalogDetail({
     type,
     id,
     working,
+    artistNames,
+    recordingNames,
     sequence,
     history,
     assertions,
@@ -75,24 +80,29 @@ function CatalogDetail({
     const title = working.metadata.display_name ?? working.metadata.title ?? id;
 
     return (
-        <div className="flex flex-col gap-6 p-4 md:p-6">
+        <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-6 p-4 md:p-8">
             <Head title={String(title)} />
             <Link href={base} className="text-sm underline">
-                Back to {type}
+                Catalog / {type.charAt(0).toUpperCase() + type.slice(1)}
             </Link>
             <header className="grid gap-2">
                 <p className="text-sm text-muted-foreground">
-                    Working record #{id} · Version {sequence}
+                    {type === 'artists' ? 'Artist' : type === 'releases' ? 'Release' : 'Recording'} #{id} · Version {sequence}
                 </p>
                 <h1 className="text-2xl font-semibold break-words">{title}</h1>
                 <p className="text-sm">
                     {published
-                        ? 'Eligible published snapshot exists'
-                        : 'No eligible published snapshot'}
+                        ? 'Eligible published version'
+                        : 'Not currently eligible for publication'}
                 </p>
             </header>
+            <section className="grid gap-4 border-t pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 className="font-semibold">Information</h2>
+                    {canEdit && (
+                        <TaskSheet title="Edit information" action="Edit" description="Update the working record. A reason is required for the change history.">
             <form
-                className="grid gap-4 rounded-lg border p-4"
+                className="grid gap-4"
                 onSubmit={(event) => {
                     event.preventDefault();
                     if (!canEdit || stale || form.processing) {
@@ -109,7 +119,6 @@ function CatalogDetail({
                     });
                 }}
             >
-                <h2 className="font-medium">Overview</h2>
                 {stale && (
                     <div
                         role="alert"
@@ -143,7 +152,7 @@ function CatalogDetail({
                 {Object.entries(form.data.metadata).map(([field, value]) => (
                     <div key={field} className="grid gap-2">
                         <Label htmlFor={field}>
-                            {field.replaceAll('_', ' ')}
+                            {field.charAt(0).toUpperCase() + field.slice(1).replaceAll('_', ' ')}
                         </Label>
                         <Input
                             id={field}
@@ -182,13 +191,34 @@ function CatalogDetail({
                     </>
                 )}
             </form>
+                        </TaskSheet>
+                    )}
+                </div>
+                <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                    {Object.entries(working.metadata).map(([field, value]) => (
+                        <div key={field} className="min-w-0 space-y-1">
+                            <dt className="text-muted-foreground">{field.charAt(0).toUpperCase() + field.slice(1).replaceAll('_', ' ')}</dt>
+                            <dd className="break-words">{value ?? 'Not specified'}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </section>
             <RelationshipEditor
                 key={type + ':' + id + ':' + sequence}
                 base={base + '/' + id + '/relationships/'}
                 working={working}
+                artistNames={artistNames}
+                recordingNames={recordingNames}
                 sequence={sequence}
                 canEdit={canEdit}
             />
+            <section className="grid gap-3 border-t pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="font-semibold">Sources &amp; verification</h2>
+                        <p className="text-sm text-muted-foreground">{assertions.filter((row) => row.verification.current).length} current verified claims · {assertions.length} claims</p>
+                    </div>
+                    <TaskSheet title="Sources and verification" action="View sources" description="Review claims, supporting evidence and verification decisions.">
             {canEdit && (
                 <ClaimCreator
                     key={'claims:' + type + ':' + id + ':' + sequence}
@@ -208,6 +238,16 @@ function CatalogDetail({
                 canReview={canReview}
                 verificationUrl={base + '/' + id + '/verification'}
             />
+                    </TaskSheet>
+                </div>
+            </section>
+            <section className="grid gap-3 border-t pt-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="font-semibold">Publication</h2>
+                        <p className="text-sm text-muted-foreground">{revisions.length ? 'Latest revision: ' + revisions[0].status : 'No revisions yet'}</p>
+                    </div>
+                    <TaskSheet title="Review and publication" action="Review" description="Manage revisions and publication eligibility.">
             <RevisionPanel
                 base={base + '/' + id + '/revisions'}
                 assertions={assertions}
@@ -216,8 +256,21 @@ function CatalogDetail({
                 canReview={canReview}
                 canPublish={canPublish}
             />
-            <section className="grid gap-2 rounded-lg border p-4">
-                <h2 className="font-medium">History</h2>
+                    <details className="space-y-2 text-sm">
+                        <summary className="cursor-pointer font-medium">Eligible published snapshot</summary>
+                        {published ? (
+                            <pre className="max-w-full overflow-x-auto text-xs break-all whitespace-pre-wrap">{JSON.stringify(published, null, 2)}</pre>
+                        ) : <p>Not available.</p>}
+                    </details>
+                    </TaskSheet>
+                </div>
+            </section>
+            <section className="flex flex-wrap items-center justify-between gap-3 border-t pt-5">
+                <div>
+                    <h2 className="font-semibold">Activity</h2>
+                    <p className="text-sm text-muted-foreground">{history.length} recent changes</p>
+                </div>
+                <TaskSheet title="Activity history" action="View history" description="Latest 25 working catalog changes.">
                 <p className="text-sm text-muted-foreground">
                     Latest 25 working catalog changes.
                 </p>
@@ -244,18 +297,7 @@ function CatalogDetail({
                         </li>
                     ))}
                 </ol>
-            </section>
-            <section className="grid gap-2 rounded-lg border p-4">
-                <h2 className="font-medium">Eligible published snapshot</h2>
-                {published ? (
-                    <pre className="max-w-full overflow-x-auto text-xs break-all whitespace-pre-wrap">
-                        {JSON.stringify(published, null, 2)}
-                    </pre>
-                ) : (
-                    <p className="text-sm text-muted-foreground">
-                        Not available.
-                    </p>
-                )}
+                </TaskSheet>
             </section>
         </div>
     );

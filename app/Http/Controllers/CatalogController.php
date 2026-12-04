@@ -115,10 +115,16 @@ class CatalogController extends Controller
         return CatalogTransaction::run(function () use ($type, $id) {
             $entity = $this->mutations->find($type, $id, true);
 
+            $working = $this->mutations->snapshot($entity);
+            $artistNames = Artist::query()->whereIn('id', array_column($working['billing'] ?? [], 'artist_id'))->pluck('display_name', 'id');
+            $recordingNames = Recording::query()->whereIn('id', array_column($working['tracks'] ?? [], 'recording_id'))->pluck('title', 'id');
+
             return Inertia::render('catalog/show', [
                 'type' => $type,
                 'id' => $entity->id,
-                'working' => $this->mutations->snapshot($entity),
+                'working' => $working,
+                'artistNames' => (object) $artistNames->all(),
+                'recordingNames' => (object) $recordingNames->all(),
                 'sequence' => $this->mutations->sequence($entity),
                 'history' => CatalogMutationEvent::query()
                     ->where($this->mutations->target($entity))

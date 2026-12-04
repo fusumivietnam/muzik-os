@@ -1,5 +1,6 @@
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import TaskSheet from '@/components/catalog/task-sheet';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -28,9 +29,9 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
     const base = '/admin/catalog/' + type;
 
     return (
-        <div className="flex flex-col gap-6 p-4 md:p-6">
+        <div className="mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-6 p-4 md:p-8">
             <Head title="Catalog" />
-            <h1 className="text-2xl font-semibold">Catalog</h1>
+            <header className="grid gap-1"><h1 className="text-2xl font-semibold">Catalog</h1><p className="text-sm text-muted-foreground">Browse and manage music records.</p></header>
             <nav aria-label="Catalog types" className="flex flex-wrap gap-2">
                 {['artists', 'releases', 'recordings'].map((item) => (
                     <Button
@@ -38,7 +39,7 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                         asChild
                         variant={type === item ? 'default' : 'outline'}
                     >
-                        <Link href={'/admin/catalog/' + item}>{item}</Link>
+                        <Link href={'/admin/catalog/' + item}>{item.charAt(0).toUpperCase() + item.slice(1)}</Link>
                     </Button>
                 ))}
             </nav>
@@ -49,9 +50,9 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                     router.get(base, { q: query });
                 }}
             >
-                <div className="grid flex-1 gap-2">
+                <div className="grid min-w-0 flex-1 gap-2">
                     <Label htmlFor="catalog-search">
-                        Search working names or IDs
+                        Search by name or ID
                     </Label>
                     <Input
                         id="catalog-search"
@@ -63,8 +64,10 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                 <Button type="submit">Search</Button>
             </form>
             {canEdit && (
+                <div className="flex justify-end">
+                    <TaskSheet title="Create record" action="New record" description="Add a working catalog record.">
                 <form
-                    className="grid gap-3 rounded-lg border p-4"
+                    className="grid gap-3"
                     onSubmit={(event) => {
                         event.preventDefault();
                         form.transform((data) => ({
@@ -77,7 +80,6 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                         form.post(base);
                     }}
                 >
-                    <h2 className="font-medium">Create working record</h2>
                     <Label htmlFor="new-name">Name or title</Label>
                     <Input
                         id="new-name"
@@ -105,10 +107,12 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                         Create
                     </Button>
                 </form>
+                    </TaskSheet>
+                </div>
             )}
             <section
                 aria-label="Working records"
-                className="divide-y rounded-lg border"
+                className="divide-y border-y"
             >
                 {records.data.length === 0 && (
                     <p className="p-4 text-muted-foreground">
@@ -118,25 +122,27 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                 {records.data.map((record) => (
                     <Link
                         key={record.id}
-                        className="grid gap-2 p-4 hover:bg-muted focus-visible:outline-ring"
+                        className="grid gap-1 px-2 py-4 hover:bg-muted focus-visible:outline-ring sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
                         href={base + '/' + record.id}
                     >
-                        <span className="text-sm text-muted-foreground">
-                            #{record.id} · Version {record.sequence}
-                        </span>
+                        <div className="grid min-w-0 gap-1">
                         <span className="min-w-0 font-medium break-words">
                             {record.name}
                         </span>
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">#{record.id} · Version {record.sequence}</span>
+                        </div>
+                        <div className="grid gap-1 text-sm sm:text-right">
+                        <span className="text-muted-foreground">
                             {record.has_current_verification
-                                ? 'Has current verified claim'
-                                : 'No current verified claim'}
+                                ? 'Has verified information'
+                                : 'No verified information'}
                         </span>
                         <span className="text-sm">
                             {record.has_eligible_publication
-                                ? 'Eligible publication'
-                                : 'No eligible publication'}
+                                ? 'Eligible for publication'
+                                : 'Not currently eligible'}
                         </span>
+                        </div>
                     </Link>
                 ))}
             </section>

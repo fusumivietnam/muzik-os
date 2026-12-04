@@ -1,5 +1,6 @@
 import { Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
+import TaskSheet from '@/components/catalog/task-sheet';
 import RecordSelector from '@/components/catalog/record-selector';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,8 @@ type Working = {
 type Props = {
     base: string;
     working: Working;
+    artistNames: Record<number, string>;
+    recordingNames: Record<number, string>;
     sequence: number;
     canEdit: boolean;
 };
@@ -280,6 +283,8 @@ function OrderEditor({
 export default function RelationshipEditor({
     base,
     working,
+    artistNames,
+    recordingNames,
     sequence,
     canEdit,
 }: Props) {
@@ -298,11 +303,10 @@ export default function RelationshipEditor({
     }, []);
 
     return (
-        <section className="grid gap-4 rounded-lg border p-4">
-            <h2 className="font-medium">Relationships</h2>
+        <section className="grid gap-4 border-t pt-5">
+            <h2 className="font-semibold">Related music</h2>
             <p className="text-sm text-muted-foreground">
-                Working relationships only. Each assertion requires separate
-                evidence and review.
+                Working relationships. Verification is managed separately.
             </p>
             {working.aliases && (
                 <>
@@ -310,16 +314,18 @@ export default function RelationshipEditor({
                     {working.aliases.length === 0 && <p>No aliases.</p>}
                     {working.aliases.map((alias) => (
                         <p className="text-sm break-words" key={alias.id}>
-                            #{alias.id} · {alias.name}
+                            {alias.name} <span className="text-muted-foreground">· #{alias.id}</span>
                         </p>
                     ))}
                     {canEdit && (
+                        <TaskSheet title="Edit aliases" action="Edit aliases" description="Add an alternative artist name.">
                         <AddRelationship
                             base={base}
                             sequence={sequence}
                             command="alias"
                             fields={[{ name: 'name', label: 'Alias spelling' }]}
                         />
+                        </TaskSheet>
                     )}
                 </>
             )}
@@ -333,17 +339,11 @@ export default function RelationshipEditor({
                             key={row.artist_id}
                             href={'/admin/catalog/artists/' + row.artist_id}
                         >
-                            {row.position}. Artist #{row.artist_id}
+                            {row.position}. {artistNames[row.artist_id] ?? 'Artist'} <span className="text-muted-foreground">· #{row.artist_id}</span>
                         </Link>
                     ))}
                     {canEdit && (
-                        <>
-                            <Link
-                                className="text-sm underline"
-                                href="/admin/catalog/artists"
-                            >
-                                Find existing artist ID
-                            </Link>
+                        <TaskSheet title="Edit artists" action="Edit artists" description="Select artists by name and manage billing order.">
                             <AddRelationship
                                 base={base}
                                 sequence={sequence}
@@ -372,7 +372,7 @@ export default function RelationshipEditor({
                                     }))}
                                 />
                             )}
-                        </>
+                        </TaskSheet>
                     )}
                 </>
             )}
@@ -387,7 +387,7 @@ export default function RelationshipEditor({
                             </h4>
                             {group.tracks.map((track) => (
                                 <div
-                                    className="grid gap-1 border-l pl-3 text-sm"
+                                    className="grid gap-1 border-b pb-3 text-sm"
                                     key={track.id}
                                 >
                                     <p className="break-words">
@@ -404,20 +404,14 @@ export default function RelationshipEditor({
                                             track.recording_id
                                         }
                                     >
-                                        Recording #{track.recording_id}
+                                        {recordingNames[track.recording_id] ?? 'Recording'} <span className="text-muted-foreground">· #{track.recording_id}</span>
                                     </Link>
                                 </div>
                             ))}
                         </div>
                     ))}
                     {canEdit && (
-                        <>
-                            <Link
-                                className="text-sm underline"
-                                href="/admin/catalog/recordings"
-                            >
-                                Find existing recording ID
-                            </Link>
+                        <TaskSheet title="Edit tracks" action="Edit tracks" description="Select recordings and manage track placements and order.">
                             <AddRelationship
                                 base={base}
                                 sequence={sequence}
@@ -463,7 +457,7 @@ export default function RelationshipEditor({
                                     }))}
                                 />
                             )}
-                        </>
+                        </TaskSheet>
                     )}
                 </>
             )}

@@ -94,7 +94,7 @@ export default function RecordSelector({
                         onChange(String(record.id));
                     }}
                 >
-                    #{record.id} · {record.name}
+                    {record.name} · #{record.id}
                 </Button>
             ))}
             <Input
@@ -111,7 +111,7 @@ export default function RecordSelector({
             />
             {selected && (
                 <p className="text-sm break-words">
-                    Selected: #{selected.id} · {selected.name}
+                    Selected: {selected.name} · #{selected.id}
                 </p>
             )}
         </div>

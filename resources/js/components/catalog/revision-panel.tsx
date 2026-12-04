@@ -58,7 +58,7 @@ function DraftForm({ base, assertions }: Pick<Props, 'base' | 'assertions'>) {
                 form.post(base, { onSuccess: () => form.reset() });
             }}
         >
-            <h3 className="font-medium">Create revision v2</h3>
+            <h3 className="font-medium">Create publication draft</h3>
             <p className="text-sm text-muted-foreground">
                 Select exact current verifications. The server checks required
                 fields, relationships, conflicting selections and rights.
@@ -264,7 +264,7 @@ export default function RevisionPanel({
                         <h3 className="font-medium">
                             Revision {revision.revision_no} · {revision.status}
                         </h3>
-                        <p className="text-sm break-all">
+                        <details className="grid gap-2 text-sm"><summary className="cursor-pointer font-medium">Technical details</summary><p className="text-sm break-all">
                             SHA-256: {revision.content_sha256}
                         </p>
                         <p className="text-sm break-words">
@@ -272,7 +272,7 @@ export default function RevisionPanel({
                         </p>
                         <pre className="max-w-full overflow-x-auto text-xs break-all whitespace-pre-wrap">
                             {JSON.stringify(revision.payload, null, 2)}
-                        </pre>
+                        </pre></details>
                         <ol className="grid gap-2 text-sm">
                             {revision.events.map((event) => (
                                 <li key={event.sequence}>
