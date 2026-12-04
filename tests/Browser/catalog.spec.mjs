@@ -9,17 +9,38 @@ for (const width of [1440, 390, 320]) {
                 localStorage.setItem('appearance', 'system');
             });
             await page.goto('/login');
-            await page.getByLabel('Email address').fill('visual-owner@example.invalid');
+            await page
+                .getByLabel('Email address')
+                .fill('visual-owner@example.invalid');
             await page.locator('#password').fill('synthetic-visual-ci-only');
-            await page.getByRole('button', { name: 'Log in', exact: true }).click();
+            await page
+                .getByRole('button', { name: 'Log in', exact: true })
+                .click();
             await expect(page).not.toHaveURL(/\/login$/);
             await page.goto('/admin/catalog/artists');
-            await expect(page.getByRole('heading', { name: 'Catalog', exact: true })).toBeVisible();
-            await expect(page.getByText('SYNTHETIC — Nghệ sĩ trùng tên', { exact: true })).toHaveCount(2);
-            const artist = page.getByRole('link').filter({ hasText: 'SYNTHETIC — Nghệ sĩ trùng tên' }).first();
+            await expect(
+                page.getByRole('heading', { name: 'Catalog', exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('SYNTHETIC — Nghệ sĩ trùng tên', {
+                    exact: true,
+                }),
+            ).toHaveCount(2);
+            const artist = page
+                .getByRole('link')
+                .filter({ hasText: 'SYNTHETIC — Nghệ sĩ trùng tên' })
+                .first();
             await artist.click();
-            await expect(page.getByRole('heading', { name: 'SYNTHETIC — Nghệ sĩ trùng tên', exact: true })).toBeVisible();
-            const edit = page.getByRole('button', { name: 'Edit', exact: true });
+            await expect(
+                page.getByRole('heading', {
+                    name: 'SYNTHETIC — Nghệ sĩ trùng tên',
+                    exact: true,
+                }),
+            ).toBeVisible();
+            const edit = page.getByRole('button', {
+                name: 'Edit',
+                exact: true,
+            });
             await expect(page.getByRole('dialog')).toHaveCount(0);
             await edit.click();
             await expect(page.getByRole('dialog')).toBeVisible();
@@ -27,18 +48,35 @@ for (const width of [1440, 390, 320]) {
             await expect(page.getByRole('dialog')).toHaveCount(0);
             await expect(edit).toBeFocused();
 
-            for (const [type, name] of [['releases', 'SYNTHETIC — Release'], ['recordings', 'SYNTHETIC — Recording']]) {
+            for (const [type, name] of [
+                ['releases', 'SYNTHETIC — Release'],
+                ['recordings', 'SYNTHETIC — Recording'],
+            ]) {
                 await page.goto('/admin/catalog/' + type);
-                await page.getByRole('link').filter({ hasText: name }).first().click();
-                await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+                await page
+                    .getByRole('link')
+                    .filter({ hasText: name })
+                    .first()
+                    .click();
+                await expect(
+                    page.getByRole('heading', { name, exact: true }),
+                ).toBeVisible();
                 await expect(page.getByRole('dialog')).toHaveCount(0);
-                await expect(page.getByText('SYNTHETIC — Nghệ sĩ trùng tên', { exact: false })).toBeVisible();
-                await page.getByRole('button', { name: 'View sources', exact: true }).click();
+                await expect(
+                    page.getByText('SYNTHETIC — Nghệ sĩ trùng tên', {
+                        exact: false,
+                    }),
+                ).toBeVisible();
+                await page
+                    .getByRole('button', { name: 'View sources', exact: true })
+                    .click();
                 await expect(page.getByRole('dialog')).toBeVisible();
                 await page.keyboard.press('Escape');
                 await expect(page.getByRole('dialog')).toHaveCount(0);
             }
-            await expect(page.locator('html')).toHaveClass(theme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b).*$/);
+            await expect(page.locator('html')).toHaveClass(
+                theme === 'dark' ? /\bdark\b/ : /^(?!.*\bdark\b).*$/,
+            );
         });
     }
 }
