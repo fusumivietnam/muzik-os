@@ -87,17 +87,23 @@ export default function RecordSelector({
                     key={record.id}
                     type="button"
                     variant="outline"
-                    className="h-auto justify-start text-left whitespace-normal"
+                    className="h-auto min-w-0 justify-start text-left break-words whitespace-normal"
                     aria-pressed={value === String(record.id)}
                     onClick={() => {
                         setSelected(record);
                         onChange(String(record.id));
+                        setRecords([]);
+                        setStatus("");
                     }}
                 >
                     {record.name} · #{record.id}
                 </Button>
             ))}
-            <Input
+            {selected && value === String(selected.id) ? (
+                <div className="flex flex-wrap items-center gap-2 rounded-md border p-2 text-sm"><span className="min-w-0 flex-1 break-words">{selected.name} · #{selected.id}</span><Button type="button" size="sm" variant="ghost" onClick={() => { setSelected(null); onChange(""); }}>Change selection</Button></div>
+            ) : (
+                <div className="grid gap-1"><label className="text-xs text-muted-foreground" htmlFor={id + "-record-id"}>Or enter an exact record ID</label><Input
+                id={id + "-record-id"}
                 aria-label="Selected record ID"
                 type="number"
                 min={1}
@@ -108,11 +114,7 @@ export default function RecordSelector({
                     setSelected(null);
                     onChange(event.target.value);
                 }}
-            />
-            {selected && (
-                <p className="text-sm break-words">
-                    Selected: {selected.name} · #{selected.id}
-                </p>
+            /></div>
             )}
         </div>
     );

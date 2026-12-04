@@ -15,13 +15,19 @@ export default function TaskSheet({
     description,
     action,
     children,
+    open: controlledOpen,
+    onOpenChange,
 }: {
     title: string;
     description: string;
     action: string;
     children: ReactNode;
+    open?: boolean;
+    onOpenChange?: (open: boolean) => void;
 }) {
-    const [open, setOpen] = useState(false);
+    const [localOpen, setLocalOpen] = useState(false);
+    const open = controlledOpen ?? localOpen;
+    const setOpen = onOpenChange ?? setLocalOpen;
 
     return (
         <Sheet open={open} onOpenChange={setOpen}>
@@ -30,7 +36,7 @@ export default function TaskSheet({
                     {action}
                 </Button>
             </SheetTrigger>
-            <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+            <SheetContent className="w-full max-w-full overflow-y-auto sm:max-w-xl">
                 <SheetHeader className="pr-12">
                     <SheetTitle>{title}</SheetTitle>
                     <SheetDescription>{description}</SheetDescription>

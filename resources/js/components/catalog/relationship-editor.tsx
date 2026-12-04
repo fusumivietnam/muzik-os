@@ -52,7 +52,7 @@ function AddRelationship({
 
     return (
         <form
-            className="grid gap-3 rounded-lg border p-3"
+            className="grid gap-3 border-b pb-4"
             onSubmit={(event) => {
                 event.preventDefault();
                 form.post(base + command);
@@ -116,10 +116,12 @@ function OrderEditor({
     sequence,
     command,
     rows,
+    names,
 }: {
     base: string;
     sequence: number;
     command: string;
+    names: Record<number, string>;
     rows: { id: number; position: number; medium_no?: number }[];
 }) {
     const form = useForm({ expected: sequence, rows, reason: '' });
@@ -158,7 +160,7 @@ function OrderEditor({
 
     return (
         <form
-            className="grid gap-3 rounded-lg border p-3"
+            className="grid gap-3 border-b pb-4"
             onSubmit={(event) => {
                 event.preventDefault();
                 if (confirmed) {
@@ -169,9 +171,11 @@ function OrderEditor({
             <h3 className="font-medium">
                 Reorder {command === 'track-order' ? 'tracks' : 'billing'}
             </h3>
-            {form.data.rows.map((row, index) => (
+            {[...form.data.rows]
+                .sort((a, b) => (a.medium_no ?? 0) - (b.medium_no ?? 0) || a.position - b.position || a.id - b.id)
+                .map((row) => (
                 <div className="grid gap-2 sm:grid-cols-3" key={row.id}>
-                    <span className="self-center text-sm">#{row.id}</span>
+                    <div className="min-w-0 self-center text-sm"><p className="break-words font-medium">{names[row.id] ?? "Record"}</p><p className="text-xs text-muted-foreground">#{row.id}</p></div>
                     {row.medium_no !== undefined && (
                         <div className="grid gap-1">
                             <Label htmlFor={command + '-medium-' + row.id}>
@@ -187,8 +191,8 @@ function OrderEditor({
                                     setConfirmed(false);
                                     form.setData(
                                         'rows',
-                                        form.data.rows.map((item, i) =>
-                                            i === index
+                                        form.data.rows.map((item) =>
+                                            item.id === row.id
                                                 ? {
                                                       ...item,
                                                       medium_no: Number(
@@ -216,8 +220,8 @@ function OrderEditor({
                                 setConfirmed(false);
                                 form.setData(
                                     'rows',
-                                    form.data.rows.map((item, i) =>
-                                        i === index
+                                    form.data.rows.map((item) =>
+                                        item.id === row.id
                                             ? {
                                                   ...item,
                                                   position: Number(
@@ -340,11 +344,11 @@ export default function RelationshipEditor({
             )}
             {working.billing && (
                 <>
-                    <h3 className="font-medium">Artist billing</h3>
+                    <h3 className="font-medium">Artists</h3>
                     {working.billing.length === 0 && <p>No billed artists.</p>}
                     {working.billing.map((row) => (
                         <Link
-                            className="text-sm underline"
+                            className="min-w-0 text-sm break-words underline"
                             key={row.artist_id}
                             href={'/admin/catalog/artists/' + row.artist_id}
                         >
@@ -383,6 +387,7 @@ export default function RelationshipEditor({
                                     base={base}
                                     sequence={sequence}
                                     command="billing-order"
+                                    names={artistNames}
                                     rows={working.billing.map((row) => ({
                                         id: row.artist_id,
                                         position: row.position,
@@ -415,7 +420,7 @@ export default function RelationshipEditor({
                                             : ''}
                                     </p>
                                     <Link
-                                        className="underline"
+                                        className="min-w-0 break-words underline"
                                         href={
                                             '/admin/catalog/recordings/' +
                                             track.recording_id
@@ -475,6 +480,7 @@ export default function RelationshipEditor({
                                     base={base}
                                     sequence={sequence}
                                     command="track-order"
+                                    names={Object.fromEntries(working.tracks.map((row) => [row.id, row.display_title ?? recordingNames[row.recording_id] ?? "Recording"]))}
                                     rows={working.tracks.map((row) => ({
                                         id: row.id,
                                         medium_no: row.medium_no,

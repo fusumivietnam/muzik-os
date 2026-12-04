@@ -1,4 +1,5 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
 import AssertionsPanel, {
     type Assertion,
     type SourceOption,
@@ -70,6 +71,7 @@ function CatalogDetail({
     canPublish,
     revisions,
 }: Props) {
+    const [editing, setEditing] = useState(false);
     const form = useForm({
         metadata: working.metadata,
         expected: sequence,
@@ -106,6 +108,14 @@ function CatalogDetail({
                     <h2 className="font-semibold">Information</h2>
                     {canEdit && (
                         <TaskSheet
+                            open={editing}
+                            onOpenChange={(open) => {
+                                if (open && !form.isDirty) {
+                                    form.setData({ metadata: working.metadata, expected: sequence, reason: "" });
+                                    form.clearErrors();
+                                }
+                                setEditing(open);
+                            }}
                             title="Edit information"
                             action="Edit"
                             description="Update the working record. A reason is required for the change history."
@@ -119,11 +129,12 @@ function CatalogDetail({
                                     }
                                     form.patch(base + '/' + id, {
                                         onSuccess: (page) => {
-                                            form.setData(
-                                                'expected',
-                                                Number(page.props.sequence),
-                                            );
-                                            form.reset('reason');
+                                            const saved = page.props.working as Props['working'];
+                                            const next = { metadata: saved.metadata, expected: Number(page.props.sequence), reason: '' };
+                                            form.setData(next);
+                                            form.defaults(next);
+                                            form.clearErrors();
+                                            setEditing(false);
                                         },
                                     });
                                 }}

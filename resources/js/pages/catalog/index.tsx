@@ -25,6 +25,7 @@ type Props = {
 
 export default function CatalogIndex({ type, q, records, canEdit }: Props) {
     const [query, setQuery] = useState(q);
+    const [creating, setCreating] = useState(false);
     const form = useForm({ name: '', reason: '' });
     const base = '/admin/catalog/' + type;
 
@@ -71,6 +72,8 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
             {canEdit && (
                 <div className="flex justify-end">
                     <TaskSheet
+                        open={creating}
+                        onOpenChange={setCreating}
                         title="Create record"
                         action="New record"
                         description="Add a working catalog record."
@@ -87,7 +90,7 @@ export default function CatalogIndex({ type, q, records, canEdit }: Props) {
                                     },
                                     reason: data.reason,
                                 }));
-                                form.post(base);
+                                form.post(base, { onSuccess: () => { form.reset(); form.clearErrors(); setCreating(false); } });
                             }}
                         >
                             <Label htmlFor="new-name">Name or title</Label>
