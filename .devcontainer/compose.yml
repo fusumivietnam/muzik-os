@@ -1,0 +1,33 @@
+services:
+    app:
+        build:
+            context: .
+            dockerfile: Dockerfile
+        command: sleep infinity
+        environment:
+            MUZIK_ADM08_CONTAINER: '1'
+        volumes:
+            - ..:/workspaces/muzik-os:cached
+        networks: [review]
+        depends_on:
+            db:
+                condition: service_healthy
+    db:
+        image: postgres:18
+        networks: [review]
+        environment:
+            POSTGRES_DB: muzik_adm08
+            POSTGRES_USER: muzik_adm08
+            POSTGRES_HOST_AUTH_METHOD: trust
+        healthcheck:
+            test:
+                ['CMD', 'pg_isready', '-U', 'muzik_adm08', '-d', 'muzik_adm08']
+            interval: 5s
+            timeout: 5s
+            retries: 12
+        volumes:
+            - adm08-db:/var/lib/postgresql
+volumes:
+    adm08-db:
+networks:
+    review:

@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   ci:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     services:
       postgres:
@@ -46,6 +46,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # upstream v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Require committed application lockfiles
         id: lockfiles
@@ -107,6 +108,73 @@ jobs:
         id: regression
         run: composer ci:check
 
+      - name: Deterministic frontend fix diagnostic on regression failure
+        if: ${{ failure() && steps.regression.outcome == 'failure' }}
+        run: |
+          npm run check:fix || true
+          git --no-pager diff --no-ext-diff -- resources/js .devcontainer tests/Browser playwright.config.mjs
+          git restore --worktree -- resources/js .devcontainer tests/Browser playwright.config.mjs
+
+      - name: Install locked Chromium
+        id: chromium
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Run isolated catalog browser checks
+        id: browser
+        env:
+          MUZIK_VISUAL_CI: '1'
+          APP_URL: http://127.0.0.1:8000
+          APP_DEBUG: 'false'
+          SESSION_SECURE_COOKIE: 'false'
+        run: |
+          php artisan db:seed --class=CatalogVisualSeeder --force
+          # One-time initial capture only: the accepted application tree must match.
+          git diff --exit-code 05d65e08612c5c54e40a0163033378fd2841eeb2 HEAD -- app resources routes config public database/migrations
+          test ! -d tests/Browser/baselines
+          npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=missing
+          test "$(find tests/Browser/baselines -type f -name '*.png' | wc -l)" -eq 54
+          sha256sum tests/Browser/baselines/*.png
+          # Temporary, bounded transfer of synthetic PNG bytes to the GitHub connector.
+          # No credentials, application state, or repository writes.
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          from pathlib import Path
+
+          paths = sorted(Path('tests/Browser/baselines').glob('*.png'))
+          assert len(paths) == 54
+          assert sum(p.stat().st_size for p in paths) <= 4 * 1024 * 1024
+          for p in paths:
+              data = p.read_bytes()
+              assert data.startswith(b'\x89PNG\r\n\x1a\n')
+              blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+              encoded = base64.b64encode(data).decode('ascii')
+              print(f'BASELINE_BEGIN {p.name} {len(data)} {blob} {hashlib.sha256(data).hexdigest()}')
+              for i in range(0, len(encoded), 4096):
+                  print(f'BASELINE_CHUNK {p.name} {i // 4096} {encoded[i:i+4096]}')
+              print(f'BASELINE_END {p.name}')
+          PY
+
+      - name: Upload initial synthetic baseline candidate
+        if: ${{ steps.browser.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: catalog-baseline-candidate
+          path: tests/Browser/baselines/*.png
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+      - name: Upload synthetic visual diff evidence
+        if: ${{ failure() && steps.browser.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: catalog-visual-diff
+          path: test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
+
       - name: Audit Composer dependencies
         id: composer_audit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
@@ -133,6 +201,8 @@ jobs:
           BUILD: ${{ steps.build.outcome }}
           CATALOG: ${{ steps.catalog.outcome }}
           REGRESSION: ${{ steps.regression.outcome }}
+          CHROMIUM: ${{ steps.chromium.outcome }}
+          BROWSER: ${{ steps.browser.outcome }}
           COMPOSER_AUDIT: ${{ steps.composer_audit.outcome }}
           NPM_AUDIT: ${{ steps.npm_audit.outcome }}
         run: |
@@ -142,7 +212,7 @@ jobs:
             printf 'Tested checkout SHA: `%s` (event SHA: `%s`)\n\n' "$(git rev-parse HEAD 2>/dev/null || echo unavailable)" "$GITHUB_SHA"
             echo '| Step | Outcome |'
             echo '| --- | --- |'
-            for step in CHECKOUT LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL MIGRATE BUILD CATALOG REGRESSION COMPOSER_AUDIT NPM_AUDIT; do
+            for step in CHECKOUT LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL MIGRATE BUILD CATALOG REGRESSION CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
               printf '| %s | %s |\n' "$step" "${!step:-not run}"
             done
             echo

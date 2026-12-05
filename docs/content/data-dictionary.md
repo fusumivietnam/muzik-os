@@ -25,3 +25,5 @@ R1 candidate physical mapping and cardinalities: [Core Catalog schema proposal](
 Credits/provenance physical candidates: [schema proposal](./credits-provenance-schema.md). Metadata claim means a typed asserted field value on exactly one existing entity; evidence identifies the exact claim and source locator. Source rights are scope-specific decisions, independent of verification and publication.
 
 Publication candidates: catalog revision = immutable typed projection candidate; claim verification = actor decision over exact claim/evidence snapshot; revision verification manifest = explicit accepted claim references; revision event = append-only lifecycle action; catalog role = server-side capability category, default none. See [schema proposal](./publication-authorization-schema.md).
+
+Relationship claim (candidate): exact alias spelling, billed artist position or release track placement assertion. Mutation event (candidate): append-only working entity change with actor, reason and sequence. Revision v2 (candidate): explicitly selected verified scalar, credit and relationship claims. See [proposal](./catalog-administration-schema.md).

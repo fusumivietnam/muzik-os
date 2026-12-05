@@ -7,6 +7,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -26,12 +27,37 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->configureReviewUrl();
 
         Gate::define('catalog.view', [CatalogPolicy::class, 'viewInternal']);
         Gate::define('catalog.edit', [CatalogPolicy::class, 'edit']);
         Gate::define('catalog.review', [CatalogPolicy::class, 'review']);
         Gate::define('catalog.publish', [CatalogPolicy::class, 'publish']);
         Gate::define('catalog.rights', [CatalogPolicy::class, 'recordRights']);
+    }
+
+    /**
+     * Use the verified, local synthetic review origin behind Codespaces forwarding.
+     */
+    private function configureReviewUrl(): void
+    {
+        $name = getenv('CODESPACE_NAME');
+
+        if (! app()->environment('local') || getenv('CODESPACES') !== 'true'
+            || getenv('MUZIK_ADM08_CONTAINER') !== '1'
+            || getenv('GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN') !== 'app.github.dev'
+            || ! is_string($name) || ! preg_match('/^[a-zA-Z0-9-]+$/D', $name)) {
+            return;
+        }
+
+        $origin = 'https://'.$name.'-8000.app.github.dev';
+
+        if (config('app.url') !== $origin || config('session.secure') !== true || config('app.debug')) {
+            return;
+        }
+
+        URL::useOrigin($origin);
+        URL::forceScheme('https');
     }
 
     /**

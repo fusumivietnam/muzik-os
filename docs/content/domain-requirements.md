@@ -79,3 +79,7 @@ Complete Credits maps to MUS-04, Universal Listening Links to MUS-06, Trust Cent
 ## Publication and authorization review
 
 [Publication & Authorization proposal](./publication-authorization-schema.md) defines candidate lifecycle, authorization matrix, verification and public eligibility for MUS-05/07/08/09/10. Public routes and correction submission remain deferred.
+
+## Catalog administration review
+
+[Catalog Administration & Relationship Provenance](./catalog-administration-schema.md) proposes internal mutation commands, relationship evidence and Starter Native administration for MUS-01–05/08/10. Public exposure remains separate.

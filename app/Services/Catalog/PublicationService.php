@@ -9,6 +9,7 @@ use App\Models\ClaimVerification;
 use App\Models\Credit;
 use App\Models\MetadataClaim;
 use App\Models\Recording;
+use App\Models\RelationshipClaim;
 use App\Models\Release;
 use App\Models\Source;
 use App\Models\SourceRight;
@@ -16,14 +17,13 @@ use App\Models\User;
 use Carbon\CarbonInterface;
 use Closure;
 use DomainException;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 class PublicationService
 {
     /**
      * All catalog lifecycle, evidence and rights mutation commands must use this
-     * transaction lock. No catalog HTTP write endpoints exist in this slice.
+     * transaction lock, including internal catalog HTTP commands.
      *
      * @template T
      *
@@ -32,11 +32,7 @@ class PublicationService
      */
     private function atomic(Closure $operation): mixed
     {
-        return DB::transaction(function () use ($operation) {
-            DB::select('SELECT pg_advisory_xact_lock(721901, 1)');
-
-            return $operation();
-        });
+        return CatalogTransaction::run($operation);
     }
 
     private function actor(User $user, string $ability): User
@@ -92,18 +88,22 @@ class PublicationService
         };
     }
 
-    private function lockClaim(Credit|MetadataClaim $claim): Credit|MetadataClaim
+    private function lockClaim(Credit|MetadataClaim|RelationshipClaim $claim): Credit|MetadataClaim|RelationshipClaim
     {
-        return $claim instanceof Credit
-            ? Credit::query()->lockForUpdate()->findOrFail($claim->id)
-            : MetadataClaim::query()->lockForUpdate()->findOrFail($claim->id);
+        return match (true) {
+            $claim instanceof Credit => Credit::query()->lockForUpdate()->findOrFail($claim->id),
+            $claim instanceof MetadataClaim => MetadataClaim::query()->lockForUpdate()->findOrFail($claim->id),
+            default => RelationshipClaim::query()->lockForUpdate()->findOrFail($claim->id),
+        };
     }
 
-    private function claim(ClaimVerification $verification): Credit|MetadataClaim
+    private function claim(ClaimVerification $verification): Credit|MetadataClaim|RelationshipClaim
     {
-        return $verification->credit_id !== null
-            ? Credit::query()->lockForUpdate()->findOrFail($verification->credit_id)
-            : MetadataClaim::query()->lockForUpdate()->findOrFail($verification->metadata_claim_id ?? throw new DomainException('Missing claim target.'));
+        return match (true) {
+            $verification->credit_id !== null => Credit::query()->lockForUpdate()->findOrFail($verification->credit_id),
+            $verification->metadata_claim_id !== null => MetadataClaim::query()->lockForUpdate()->findOrFail($verification->metadata_claim_id),
+            default => RelationshipClaim::query()->lockForUpdate()->findOrFail($verification->relationship_claim_id ?? throw new DomainException('Missing claim target.')),
+        };
     }
 
     private function canonical(mixed $value): mixed
@@ -188,15 +188,17 @@ class PublicationService
     }
 
     /** @return array{claim: array<string, mixed>, evidence: list<array<string, mixed>>} */
-    private function snapshot(Credit|MetadataClaim $claim, CarbonInterface $at): array
+    private function snapshot(Credit|MetadataClaim|RelationshipClaim $claim, CarbonInterface $at): array
     {
-        $value = $claim instanceof Credit
+        $value = $claim instanceof RelationshipClaim
+            ? $this->relationshipSnapshot($claim)
+            : ($claim instanceof Credit
             ? ['schema' => 1, 'type' => 'credit', 'id' => $claim->id, 'artist_id' => $claim->artist_id,
                 'release_id' => $claim->release_id, 'recording_id' => $claim->recording_id,
                 'role_id' => $claim->credit_role_id, 'role_code' => $claim->creditRole()->firstOrFail()->code]
             : ['schema' => 1, 'type' => 'metadata', 'id' => $claim->id, 'artist_id' => $claim->artist_id,
                 'release_id' => $claim->release_id, 'recording_id' => $claim->recording_id,
-                'field' => $claim->field, 'value' => $claim->asserted_value];
+                'field' => $claim->field, 'value' => $claim->asserted_value]);
         $evidence = [];
         foreach ($claim->evidence()->orderBy('id')->get() as $row) {
             $source = Source::query()->lockForUpdate()->findOrFail($row->source_id);
@@ -215,11 +217,51 @@ class PublicationService
         return ['claim' => $value, 'evidence' => $evidence];
     }
 
-    public function verify(User $user, Credit|MetadataClaim $claim, string $decision, string $reason): ClaimVerification
+    /** @return array<string, mixed> */
+    private function relationshipSnapshot(RelationshipClaim $claim): array
     {
-        return $this->atomic(function () use ($user, $claim, $decision, $reason) {
+        return ['schema' => 2, 'type' => 'relationship', 'id' => $claim->id,
+            'kind' => $claim->kind, 'artist_alias_id' => $claim->artist_alias_id,
+            'alias_owner_id' => $claim->artist_alias_id === null ? null : $claim->artistAlias()->firstOrFail()->artist_id,
+            'billed_artist_id' => $claim->billed_artist_id, 'release_id' => $claim->release_id,
+            'recording_id' => $claim->recording_id, 'track_id' => $claim->track_id,
+            'asserted_alias' => $claim->asserted_alias, 'asserted_position' => $claim->asserted_position,
+            'asserted_medium_no' => $claim->asserted_medium_no, 'asserted_recording_id' => $claim->asserted_recording_id,
+            'asserted_display_title' => $claim->asserted_display_title];
+    }
+
+    /** @return array{token: string, current: bool, latest_id: int|null, rights_ready: bool} */
+    public function verificationState(Credit|MetadataClaim|RelationshipClaim $claim): array
+    {
+        return $this->atomic(function () use ($claim) {
+            $claim = $this->lockClaim($claim);
+            $at = now();
+            $snapshot = $this->snapshot($claim, $at);
+            $latest = $claim->verifications()->orderByDesc('id')->first();
+            $rightsReady = $snapshot['evidence'] !== [];
+            foreach ($snapshot['evidence'] as $row) {
+                if ($row['reference_right_id'] === null || $row['extraction_right_id'] === null) {
+                    $rightsReady = false;
+                }
+            }
+
+            return [
+                'token' => $this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]),
+                'current' => $latest !== null && $this->currentVerification($latest, $claim, $at),
+                'latest_id' => $latest?->id,
+                'rights_ready' => $rightsReady,
+            ];
+        });
+    }
+
+    public function verify(User $user, Credit|MetadataClaim|RelationshipClaim $claim, string $decision, string $reason, ?string $expectedToken = null): ClaimVerification
+    {
+        return $this->atomic(function () use ($user, $claim, $decision, $reason, $expectedToken) {
             $actor = $this->actor($user, 'catalog.review');
             $claim = $this->lockClaim($claim);
+            if ($expectedToken !== null && ! hash_equals($this->verificationState($claim)['token'], $expectedToken)) {
+                throw new CatalogConflict('Verification context changed. Refresh and review again.');
+            }
             $this->requireRule(in_array($decision, ['accepted', 'rejected'], true), 'Invalid verification decision.');
             $this->requireRule($decision !== 'accepted' || $claim->evidenceSummary() === 'supported', 'Claim is not supported without dispute.');
             $at = now();
@@ -228,6 +270,7 @@ class PublicationService
             return ClaimVerification::query()->create([
                 'credit_id' => $claim instanceof Credit ? $claim->id : null,
                 'metadata_claim_id' => $claim instanceof MetadataClaim ? $claim->id : null,
+                'relationship_claim_id' => $claim instanceof RelationshipClaim ? $claim->id : null,
                 'reviewer_id' => $actor->id,
                 'decision' => $decision,
                 'reason' => $this->reason($reason),
@@ -239,7 +282,7 @@ class PublicationService
         });
     }
 
-    private function currentVerification(ClaimVerification $verification, Credit|MetadataClaim $claim, CarbonInterface $at): bool
+    private function currentVerification(ClaimVerification $verification, Credit|MetadataClaim|RelationshipClaim $claim, CarbonInterface $at): bool
     {
         if ($verification->decision !== 'accepted' || $verification->decided_at->gt($at)
             || $claim->verifications()->orderByDesc('id')->first()?->id !== $verification->id
@@ -268,15 +311,22 @@ class PublicationService
      * @param  iterable<ClaimVerification>  $verifications
      * @return array<string, mixed>
      */
-    private function payload(Artist|Release|Recording $entity, iterable $verifications, CarbonInterface $at): array
+    private function payload(Artist|Release|Recording $entity, iterable $verifications, CarbonInterface $at, int $schema): array
     {
         $target = $this->target($entity);
         $fields = [];
         $credits = [];
+        $aliases = [];
+        $billing = [];
+        $tracks = [];
+        $this->requireRule(in_array($schema, [1, 2], true), 'Unknown projection schema.');
         foreach ($verifications as $verification) {
             $claim = $this->claim($verification);
             $this->requireRule($this->currentVerification($verification, $claim, $at), 'Verification or rights are stale or ineligible.');
-            if ($claim instanceof MetadataClaim) {
+            if ($claim instanceof RelationshipClaim) {
+                $this->requireRule($schema === 2, 'Relationship assertions require schema v2.');
+                $this->addRelationship($entity, $claim, $aliases, $billing, $tracks);
+            } elseif ($claim instanceof MetadataClaim) {
                 $this->requireRule($claim->artist_id === $target['artist_id'] && $claim->release_id === $target['release_id']
                     && $claim->recording_id === $target['recording_id'], 'Unrelated metadata claim.');
                 $this->requireRule(! array_key_exists($claim->field, $fields), 'Conflicting field selections.');
@@ -297,19 +347,74 @@ class PublicationService
         ksort($fields, SORT_STRING);
         ksort($credits, SORT_NUMERIC);
 
-        return ['schema' => 1, 'entity_id' => $entity->id, 'fields' => $fields, 'credits' => array_values($credits)];
+        $payload = ['schema' => $schema, 'entity_id' => $entity->id, 'fields' => $fields, 'credits' => array_values($credits)];
+        if ($schema === 2) {
+            if ($entity instanceof Artist) {
+                ksort($aliases, SORT_NUMERIC);
+                $payload['aliases'] = array_values($aliases);
+            } else {
+                $this->requireRule($billing !== [], 'Verified billing required.');
+                usort($billing, fn (array $a, array $b) => $a['position'] <=> $b['position']);
+                $payload['billing'] = $billing;
+                if ($entity instanceof Release) {
+                    $this->requireRule($tracks !== [], 'Verified tracklist required.');
+                    usort($tracks, fn (array $a, array $b) => [$a['medium_no'], $a['position']] <=> [$b['medium_no'], $b['position']]);
+                    $payload['tracks'] = $tracks;
+                }
+            }
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @param  array<int, array{alias_id: int, name: string}>  $aliases
+     * @param  array<int, array{artist_id: int, position: int}>  $billing
+     * @param  array<int, array{track_id: int, recording_id: int, medium_no: int, position: int, display_title: string|null}>  $tracks
+     */
+    private function addRelationship(Artist|Release|Recording $entity, RelationshipClaim $claim, array &$aliases, array &$billing, array &$tracks): void
+    {
+        if ($claim->kind === 'alias') {
+            $alias = $claim->artistAlias()->firstOrFail();
+            $this->requireRule($entity instanceof Artist && $alias->artist_id === $entity->id, 'Unrelated alias.');
+            $name = $claim->asserted_alias ?? throw new DomainException('Missing alias assertion.');
+            $this->requireRule(! isset($aliases[$alias->id]) && ! in_array($name, array_column($aliases, 'name'), true), 'Conflicting alias selections.');
+            $aliases[$alias->id] = ['alias_id' => $alias->id, 'name' => $name];
+
+            return;
+        }
+        if (in_array($claim->kind, ['release_billing', 'recording_billing'], true)) {
+            $this->requireRule(($entity instanceof Release && $claim->kind === 'release_billing' && $claim->release_id === $entity->id)
+                || ($entity instanceof Recording && $claim->kind === 'recording_billing' && $claim->recording_id === $entity->id), 'Unrelated billing.');
+            $id = $claim->billed_artist_id ?? throw new DomainException('Missing billed artist.');
+            $position = $claim->asserted_position ?? throw new DomainException('Missing billing position.');
+            $this->requireRule(! isset($billing[$id]) && ! in_array($position, array_column($billing, 'position'), true), 'Conflicting billing selections.');
+            $billing[$id] = ['artist_id' => $id, 'position' => $position];
+
+            return;
+        }
+        $this->requireRule($entity instanceof Release && $claim->kind === 'track_placement' && $claim->release_id === $entity->id, 'Unrelated track.');
+        $id = $claim->track_id ?? throw new DomainException('Missing track.');
+        $medium = $claim->asserted_medium_no ?? throw new DomainException('Missing medium.');
+        $position = $claim->asserted_position ?? throw new DomainException('Missing track position.');
+        $this->requireRule(! isset($tracks[$id]), 'Conflicting track selections.');
+        foreach ($tracks as $track) {
+            $this->requireRule($track['medium_no'] !== $medium || $track['position'] !== $position, 'Conflicting track positions.');
+        }
+        $tracks[$id] = ['track_id' => $id, 'recording_id' => $claim->asserted_recording_id ?? throw new DomainException('Missing recording.'),
+            'medium_no' => $medium, 'position' => $position, 'display_title' => $claim->asserted_display_title];
     }
 
     /** @param list<int> $verificationIds */
-    public function createDraft(User $user, Artist|Release|Recording $entity, array $verificationIds): CatalogRevision
+    public function createDraft(User $user, Artist|Release|Recording $entity, array $verificationIds, int $schema = 1): CatalogRevision
     {
-        return $this->atomic(function () use ($user, $entity, $verificationIds) {
+        return $this->atomic(function () use ($user, $entity, $verificationIds, $schema) {
             $actor = $this->actor($user, 'catalog.edit');
             $entity = $this->lockEntity($entity);
             $this->requireRule(count($verificationIds) <= 200 && count(array_unique($verificationIds)) === count($verificationIds), 'Invalid verification manifest.');
             $verifications = ClaimVerification::query()->whereIn('id', $verificationIds)->orderBy('id')->get();
             $this->requireRule($verifications->count() === count($verificationIds), 'Unknown verification.');
-            $payload = $this->payload($entity, $verifications, now());
+            $payload = $this->payload($entity, $verifications, now(), $schema);
             $latest = $entity->revisions()->orderByDesc('revision_no')->first();
             $revision = CatalogRevision::query()->create($this->target($entity) + [
                 'revision_no' => ($latest->revision_no ?? 0) + 1,
@@ -355,7 +460,8 @@ class PublicationService
     private function validateRevision(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at): array
     {
         $manifest = $revision->verifications()->orderBy('claim_verifications.id')->get();
-        $payload = $this->payload($entity, $manifest, $at);
+        $schema = $revision->payload['schema'] ?? null;
+        $payload = $this->payload($entity, $manifest, $at, is_int($schema) ? $schema : throw new DomainException('Invalid projection schema.'));
         $this->requireRule($this->same($revision->payload, $payload)
             && hash_equals($revision->content_sha256, $this->digest($payload)), 'Revision content is not verified.');
 
@@ -413,6 +519,16 @@ class PublicationService
                 $credit = Credit::query()->lockForUpdate()->findOrFail($verification->credit_id);
                 $artist = Artist::query()->lockForUpdate()->findOrFail($credit->artist_id);
                 $this->requireRule($this->projection($artist, $at) !== null, 'Contributor publication required.');
+            } elseif ($verification->relationship_claim_id !== null) {
+                $claim = RelationshipClaim::query()->findOrFail($verification->relationship_claim_id);
+                if ($claim->billed_artist_id !== null) {
+                    $artist = Artist::query()->lockForUpdate()->findOrFail($claim->billed_artist_id);
+                    $this->requireRule($this->projection($artist, $at) !== null, 'Billed artist publication required.');
+                }
+                if ($claim->asserted_recording_id !== null) {
+                    $recording = Recording::query()->lockForUpdate()->findOrFail($claim->asserted_recording_id);
+                    $this->requireRule($this->projection($recording, $at) !== null, 'Recording publication required.');
+                }
             }
         }
     }
