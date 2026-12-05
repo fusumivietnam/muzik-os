@@ -134,6 +134,26 @@ jobs:
           npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=missing
           test "$(find tests/Browser/baselines -type f -name '*.png' | wc -l)" -eq 54
           sha256sum tests/Browser/baselines/*.png
+          # Temporary, bounded transfer of synthetic PNG bytes to the GitHub connector.
+          # No credentials, application state, or repository writes.
+          python3 - <<'PY'
+          import base64
+          import hashlib
+          from pathlib import Path
+
+          paths = sorted(Path('tests/Browser/baselines').glob('*.png'))
+          assert len(paths) == 54
+          assert sum(p.stat().st_size for p in paths) <= 4 * 1024 * 1024
+          for p in paths:
+              data = p.read_bytes()
+              assert data.startswith(b'\x89PNG\r\n\x1a\n')
+              blob = hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest()
+              encoded = base64.b64encode(data).decode('ascii')
+              print(f'BASELINE_BEGIN {p.name} {len(data)} {blob} {hashlib.sha256(data).hexdigest()}')
+              for i in range(0, len(encoded), 4096):
+                  print(f'BASELINE_CHUNK {p.name} {i // 4096} {encoded[i:i+4096]}')
+              print(f'BASELINE_END {p.name}')
+          PY
 
       - name: Upload initial synthetic baseline candidate
         if: ${{ steps.browser.outcome == 'success' }}
