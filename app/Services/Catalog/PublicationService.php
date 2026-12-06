@@ -269,7 +269,7 @@ class PublicationService
             $snapshot = $this->snapshot($claim, $at);
             if ($expectedToken !== null) {
                 $latest = $claim->verifications()->orderByDesc('id')->first();
-                if (! hash_equals($this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]), $expectedToken)) {
+                if (hash_equals($this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]), $expectedToken) === false) {
                     throw new CatalogConflict('Verification context changed. Refresh and review again.');
                 }
             }
@@ -297,6 +297,7 @@ class PublicationService
             || $claim->verifications()->orderByDesc('id')->first()?->id !== $verification->id) {
             return false;
         }
+
         return $this->matchesCurrentSnapshot($verification, $claim, $at, $this->snapshot($claim, $at));
     }
 
