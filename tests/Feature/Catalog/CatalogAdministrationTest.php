@@ -276,6 +276,35 @@ class CatalogAdministrationTest extends TestCase
         }
     }
 
+    public function test_adm_05_verification_reuses_source_rights_for_multiple_evidence_rows(): void
+    {
+        $m = $this->mutations();
+        $p = $this->publication();
+        $owner = $this->actor();
+        $artist = Artist::factory()->create();
+        $source = $this->source($owner);
+        $claim = $m->addMetadataClaim($owner, $artist, $m->sequence($artist), 'display_name', 'Synthetic artist', 'Test');
+        foreach (range(1, 5) as $entry) {
+            $m->addEvidence($owner, $artist, $m->sequence($artist), $claim, $source, 'Synthetic entry '.$entry, 'supports', 'Test');
+        }
+        $p->verify($owner, $claim, 'accepted', 'Synthetic review');
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        try {
+            $state = $p->verificationState($claim);
+            $queries = collect(DB::getQueryLog())->pluck('query');
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+
+        $this->assertTrue($state['current']);
+        $this->assertTrue($state['rights_ready']);
+        $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "sources"')));
+        $this->assertCount(2, $queries->filter(fn (string $sql) => str_contains($sql, 'from "source_rights"')));
+    }
+
     public function test_adm_06_catalog_lock_serializes_independent_postgres_connections(): void
     {
         $connection = config('database.connections.pgsql');
