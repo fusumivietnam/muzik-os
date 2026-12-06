@@ -253,7 +253,7 @@ class PublicationService
 
             return [
                 'token' => $this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]),
-                'current' => $latest !== null && $this->currentVerification($latest, $claim, $at),
+                'current' => $latest !== null && $this->matchesCurrentSnapshot($latest, $claim, $at, $snapshot),
                 'latest_id' => $latest?->id,
                 'rights_ready' => $rightsReady,
             ];
@@ -265,13 +265,16 @@ class PublicationService
         return $this->atomic(function () use ($user, $claim, $decision, $reason, $expectedToken) {
             $actor = $this->actor($user, 'catalog.review');
             $claim = $this->lockClaim($claim);
-            if ($expectedToken !== null && ! hash_equals($this->verificationState($claim)['token'], $expectedToken)) {
-                throw new CatalogConflict('Verification context changed. Refresh and review again.');
+            $at = now();
+            $snapshot = $this->snapshot($claim, $at);
+            if ($expectedToken !== null) {
+                $latest = $claim->verifications()->orderByDesc('id')->first();
+                if (! hash_equals($this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]), $expectedToken)) {
+                    throw new CatalogConflict('Verification context changed. Refresh and review again.');
+                }
             }
             $this->requireRule(in_array($decision, ['accepted', 'rejected'], true), 'Invalid verification decision.');
             $this->requireRule($decision !== 'accepted' || $claim->evidenceSummary() === 'supported', 'Claim is not supported without dispute.');
-            $at = now();
-            $snapshot = $this->snapshot($claim, $at);
 
             return ClaimVerification::query()->create([
                 'credit_id' => $claim instanceof Credit ? $claim->id : null,
@@ -291,11 +294,19 @@ class PublicationService
     private function currentVerification(ClaimVerification $verification, Credit|MetadataClaim|RelationshipClaim $claim, CarbonInterface $at): bool
     {
         if ($verification->decision !== 'accepted' || $verification->decided_at->gt($at)
-            || $claim->verifications()->orderByDesc('id')->first()?->id !== $verification->id
+            || $claim->verifications()->orderByDesc('id')->first()?->id !== $verification->id) {
+            return false;
+        }
+        return $this->matchesCurrentSnapshot($verification, $claim, $at, $this->snapshot($claim, $at));
+    }
+
+    /** @param array{claim: array<string, mixed>, evidence: list<array<string, mixed>>} $snapshot */
+    private function matchesCurrentSnapshot(ClaimVerification $verification, Credit|MetadataClaim|RelationshipClaim $claim, CarbonInterface $at, array $snapshot): bool
+    {
+        if ($verification->decision !== 'accepted' || $verification->decided_at->gt($at)
             || $claim->evidenceSummary() !== 'supported') {
             return false;
         }
-        $snapshot = $this->snapshot($claim, $at);
         if (! $this->same($snapshot['claim'], $verification->claim_snapshot)
             || ! $this->same($snapshot['evidence'], $verification->evidence_snapshot)
             || ! hash_equals($verification->evidence_digest, $this->digest($snapshot))) {
