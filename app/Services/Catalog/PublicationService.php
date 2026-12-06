@@ -200,8 +200,14 @@ class PublicationService
                 'release_id' => $claim->release_id, 'recording_id' => $claim->recording_id,
                 'field' => $claim->field, 'value' => $claim->asserted_value]);
         $evidence = [];
+        $sources = [];
+        $rights = [];
         foreach ($claim->evidence()->orderBy('id')->get() as $row) {
-            $source = Source::query()->lockForUpdate()->findOrFail($row->source_id);
+            $source = $sources[$row->source_id] ??= Source::query()->lockForUpdate()->findOrFail($row->source_id);
+            $rights[$source->id] ??= [
+                'reference_right_id' => $this->allowance($source, 'reference_metadata', $at),
+                'extraction_right_id' => $this->allowance($source, 'factual_extraction', $at),
+            ];
             $evidence[] = [
                 'id' => $row->id, 'stance' => $row->stance, 'locator' => $row->locator,
                 'observed_on' => $row->observed_on?->toDateString(),
@@ -209,8 +215,8 @@ class PublicationService
                 'source_id' => $source->id, 'source_title' => $source->title,
                 'source_kind' => $source->kind, 'source_publisher' => $source->publisher,
                 'source_uri' => $source->reference_uri, 'source_date' => $source->reference_date?->toDateString(),
-                'reference_right_id' => $this->allowance($source, 'reference_metadata', $at),
-                'extraction_right_id' => $this->allowance($source, 'factual_extraction', $at),
+                'reference_right_id' => $rights[$source->id]['reference_right_id'],
+                'extraction_right_id' => $rights[$source->id]['extraction_right_id'],
             ];
         }
 
