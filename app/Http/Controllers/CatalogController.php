@@ -189,13 +189,17 @@ class CatalogController extends Controller
     /** @return array<string, mixed> */
     private function assertionRow(MetadataClaim|RelationshipClaim|Credit $claim, string $type, string $label, mixed $value): array
     {
+        $evidence = $claim->evidence()->with('source:id,title')->orderBy('id')->get(['id', 'source_id', 'locator', 'stance']);
+        $status = $evidence->contains('stance', 'disputes') ? 'disputed'
+            : ($evidence->contains('stance', 'supports') ? 'supported' : 'unverified');
+
         return [
             'id' => $claim->id,
             'type' => $type,
             'label' => $label,
             'value' => $value,
-            'evidence_status' => $claim->evidenceSummary(),
-            'evidence' => $claim->evidence()->with('source:id,title')->orderBy('id')->get(['id', 'source_id', 'locator', 'stance']),
+            'evidence_status' => $status,
+            'evidence' => $evidence,
             'latest_decision' => $claim->verifications()->orderByDesc('id')->first(['id', 'decision'])?->decision,
             'verification' => $this->publication->verificationState($claim),
         ];
