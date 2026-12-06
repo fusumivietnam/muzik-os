@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\Catalog\CatalogMutationService;
 use App\Services\Catalog\CatalogTransaction;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 class CatalogVisualSeeder extends Seeder
@@ -28,6 +29,18 @@ class CatalogVisualSeeder extends Seeder
         CatalogTransaction::run(function () {
             if (User::query()->exists() || Artist::query()->exists() || Release::query()->exists() || Recording::query()->exists()) {
                 throw new RuntimeException('Visual fixtures require empty catalog and users.');
+            }
+
+            // Preserve the accepted visual fixture IDs independently of feature-test sequence usage.
+            // PostgreSQL sequences are not rolled back with feature-test transactions.
+            $fixtureIds = ['artists' => 124, 'releases' => 36, 'recordings' => 37, 'artist_aliases' => 12, 'tracks' => 23];
+            foreach (array_keys($fixtureIds) as $table) {
+                if (DB::table($table)->exists()) {
+                    throw new RuntimeException('Visual fixture tables must be empty.');
+                }
+            }
+            foreach ($fixtureIds as $table => $firstId) {
+                DB::select('SELECT setval(pg_get_serial_sequence(?, ?), ?, false)', [$table, 'id', $firstId]);
             }
 
             $owner = User::factory()->create([
