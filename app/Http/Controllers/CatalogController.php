@@ -205,17 +205,21 @@ class CatalogController extends Controller
     private function revisions(Artist|Release|Recording $entity): array
     {
         $result = [];
-        foreach ($entity->revisions()->orderByDesc('revision_no')->get() as $revision) {
-            $events = $revision->events()->get(['sequence', 'action', 'actor_id', 'reason', 'occurred_at']);
+        $revisions = $entity->revisions()->with([
+            'events:revision_id,sequence,action,actor_id,reason,occurred_at',
+            'verifications' => fn ($query) => $query->select('claim_verifications.id')->orderBy('claim_verifications.id'),
+        ])->orderByDesc('revision_no')->get();
+        foreach ($revisions as $revision) {
+            $events = $revision->events;
             $result[] = [
                 'id' => $revision->id,
                 'revision_no' => $revision->revision_no,
                 'payload' => $revision->payload,
                 'content_sha256' => $revision->content_sha256,
-                'verification_ids' => $revision->verifications()->orderBy('claim_verifications.id')->pluck('claim_verifications.id'),
+                'verification_ids' => $revision->verifications->pluck('id'),
                 'sequence' => $events->last()->sequence ?? 0,
                 'status' => $events->last()->action ?? 'draft',
-                'events' => $events,
+                'events' => $events->map(fn ($event) => $event->only(['sequence', 'action', 'actor_id', 'reason', 'occurred_at'])),
             ];
         }
 
