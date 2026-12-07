@@ -20,43 +20,64 @@ for (const width of [1440, 390, 320]) {
             page.getByRole('link', { name: 'Skip to content' }),
         ).toBeFocused();
         const light = page.getByRole('button', { name: 'Light', exact: true });
+        const events = [];
+        await page.exposeFunction('recordAppearanceClick', (stage) => {
+            events.push(stage);
+        });
+        await light.evaluate((button) => {
+            document.addEventListener(
+                'click',
+                (event) => {
+                    if (event.composedPath().includes(button)) {
+                        void window.recordAppearanceClick('document capture');
+                    }
+                },
+                true,
+            );
+            button.addEventListener('click', () => {
+                void window.recordAppearanceClick('button target');
+            });
+            document.addEventListener('click', (event) => {
+                if (event.composedPath().includes(button)) {
+                    void window.recordAppearanceClick('document bubble');
+                }
+            });
+        });
         await light.click();
-        if (
-            (await page.evaluate(() => localStorage.getItem('appearance'))) !==
-            'light'
-        ) {
-            const diagnostic = await light.evaluate((button) => {
+        try {
+            expect(runtimeErrors, 'Public page runtime errors').toEqual([]);
+            await expect(light).toBeFocused();
+            await expect
+                .poll(() =>
+                    page.evaluate(() => localStorage.getItem('appearance')),
+                )
+                .toBe('light');
+        } catch (error) {
+            const diagnostic = await light.evaluate(async (button) => {
                 const propsKey = Object.keys(button).find((key) =>
                     key.startsWith('__reactProps$'),
                 );
-                const root = document.getElementById('app');
+                const handler = propsKey && button[propsKey]?.onClick;
+                const before = localStorage.getItem('appearance');
+                button.click();
+                const afterNativeClick = localStorage.getItem('appearance');
+                if (typeof handler === 'function') {
+                    await handler();
+                }
 
                 return {
-                    connected: button.isConnected,
-                    focused: document.activeElement === button,
-                    reactEventHandler: propsKey
-                        ? typeof button[propsKey]?.onClick
-                        : 'missing',
-                    reactRoot: root
-                        ? Object.keys(root).some((key) =>
-                              key.startsWith('__reactContainer$'),
-                          )
-                        : false,
-                    storedAppearance: localStorage.getItem('appearance'),
+                    before,
+                    afterNativeClick,
+                    afterHandler: localStorage.getItem('appearance'),
                     documentClass: document.documentElement.className,
-                    readyState: document.readyState,
                 };
             });
             console.log(
-                'Public appearance diagnostic:',
-                JSON.stringify(diagnostic),
+                'Public appearance failure:',
+                JSON.stringify({ events, diagnostic, runtimeErrors }),
             );
+            throw error;
         }
-        expect(runtimeErrors, 'Public page runtime errors').toEqual([]);
-        await expect(light).toBeFocused();
-        await expect
-            .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
-            .toBe('light');
         await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
         await page.getByRole('button', { name: 'Dark', exact: true }).click();
         await expect(page.locator('html')).toHaveClass(/\bdark\b/);
