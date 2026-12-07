@@ -4,6 +4,9 @@ namespace Database\Seeders;
 
 use App\Models\Artist;
 use App\Models\CatalogRevision;
+use App\Models\Credit;
+use App\Models\CreditRole;
+use App\Models\Evidence;
 use App\Models\Recording;
 use App\Models\Release;
 use App\Models\Source;
@@ -70,7 +73,11 @@ class PublicDiscoveryVisualSeeder extends Seeder
             $recordingName = $verify($recording, 'SYNTHETIC public recording');
             $m->addBilling($owner, $recording, $m->sequence($recording), $artist->id, 1, 'Visual fixture');
             $recordingBilling = $relationship($recording, ['kind' => 'recording_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1]);
-            $publish($p->createDraft($owner, $recording, [$recordingName, $recordingBilling], 2));
+            $role = CreditRole::factory()->create(['code' => 'synthetic_performer']);
+            $credit = Credit::factory()->for($artist)->for($recording)->create(['credit_role_id' => $role->id]);
+            Evidence::factory()->for($source)->for($credit)->create();
+            $creditId = $p->verify($owner, $credit, 'accepted', 'Synthetic review')->id;
+            $publish($p->createDraft($owner, $recording, [$recordingName, $recordingBilling, $creditId], 2));
 
             $releaseName = $verify($release, 'SYNTHETIC public release');
             $m->addBilling($owner, $release, $m->sequence($release), $artist->id, 1, 'Visual fixture');

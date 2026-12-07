@@ -38,6 +38,9 @@ for (const width of [1440, 390, 320]) {
             '1.3 · SYNTHETIC public recording',
         ]);
         await tracks.getByRole('link').first().click();
+        const credits = page.getByRole('region', { name: 'Credits' });
+        await expect(credits.getByText('synthetic_performer')).toBeVisible();
+        await expect(credits.getByRole('link')).toHaveCount(1);
         const billing = page.getByRole('region', { name: 'Billing' });
         await billing.getByRole('link', { name: 'SYNTHETIC public —' }).click();
         await expect(
