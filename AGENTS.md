@@ -26,6 +26,13 @@
 - Before edits map scope to requirement/rule IDs and acceptance; reuse actual upstream code. No speculative abstractions, unrelated refactors, additional dependencies/services or unapproved feature expansion. Do not mark work complete or change baselines without evidence. Diagnose failures before retrying.
 - Report changed paths, exact SHA/PR, actual checks and their outcomes, unexecuted checks, blocker and any decision outside explicit guidance. R0 runnable foundation has priority; approved blueprint is direction, not permission to implement later features.
 
+## Evidence-First Engineering Protocol (approved)
+- Follow [engineering verification protocol](docs/engineering/verification.md). Before writing, establish the exact approved business rule, data/interface contract, existing implementation and executable acceptance. Unknown material facts are blockers, not defaults.
+- Use locked upstream tools to determine formatting, types and tests. Prefer preflight before push when an authorized runtime exists. Otherwise explicitly disclose that CI is the first executable check; never infer a passing result.
+- On deterministic failure use the actual diagnostic or generated patch. Do not commit guessed formatter corrections; inspect the formatter-produced diff and apply only relevant changes. No blind retries, relaxed checks, suppression or baseline resets.
+- Treat optional versus nullable, value types, enum/range, normalization, foreign keys, ownership, immutability, provenance and failure semantics as explicit data contracts; trace them through UI, request validation, services, database and tests.
+- Keep CI diagnostics read-only with respect to the repository, bounded to source paths, deterministic, and separate from the original failed quality gate. No AI, auto-commit or deployment in CI.
+
 ## Safety and data
 - No self-merge, deployment, preview without separate approval, permission/visibility changes, secrets, data deletion, SSO changes or real data ingestion without source-rights approval.
 - No public registration or audio hosting. Use synthetic fixtures; keep private data, credentials, backups and sensitive vulnerability details out of the public repository. Validate server-side authorization, input, provenance and dependencies as applicable.

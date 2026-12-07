@@ -1,0 +1,26 @@
+{
+    "name": "Muzik OS — ADM-08",
+    "dockerComposeFile": "compose.yml",
+    "service": "app",
+    "workspaceFolder": "/workspaces/muzik-os",
+    "remoteUser": "root",
+    "overrideCommand": false,
+    "forwardPorts": [8000],
+    "portsAttributes": {
+        "8000": {
+            "label": "ADM-08 private review",
+            "onAutoForward": "notify",
+            "protocol": "http"
+        }
+    },
+    "otherPortsAttributes": {
+        "onAutoForward": "ignore"
+    },
+    "hostRequirements": {
+        "cpus": 2,
+        "memory": "4gb",
+        "storage": "15gb"
+    },
+    "postStartCommand": "bash .devcontainer/preview-lifecycle.sh start",
+    "postAttachCommand": "bash .devcontainer/preview-lifecycle.sh attach"
+}

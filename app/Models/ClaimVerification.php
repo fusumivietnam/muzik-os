@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 /**
  * @property int $id
+ * @property int|null $relationship_claim_id
  * @property int|null $credit_id
  * @property int|null $metadata_claim_id
  * @property int $reviewer_id
@@ -22,7 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
  * @property string $evidence_digest
  * @property CarbonImmutable $decided_at
  */
-#[Fillable(['credit_id', 'metadata_claim_id', 'reviewer_id', 'decision', 'reason', 'claim_snapshot', 'evidence_snapshot', 'evidence_digest', 'decided_at'])]
+#[Fillable(['relationship_claim_id', 'credit_id', 'metadata_claim_id', 'reviewer_id', 'decision', 'reason', 'claim_snapshot', 'evidence_snapshot', 'evidence_digest', 'decided_at'])]
 class ClaimVerification extends Model
 {
     /** @use HasFactory<ClaimVerificationFactory> */
@@ -62,5 +63,11 @@ class ClaimVerification extends Model
     public function revisions(): BelongsToMany
     {
         return $this->belongsToMany(CatalogRevision::class, 'catalog_revision_verifications', 'verification_id', 'revision_id');
+    }
+
+    /** @return BelongsTo<RelationshipClaim, $this> */
+    public function relationshipClaim(): BelongsTo
+    {
+        return $this->belongsTo(RelationshipClaim::class);
     }
 }

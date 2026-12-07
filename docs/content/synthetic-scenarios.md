@@ -55,3 +55,7 @@ C1 = A3 producer on T1; C2 = A2 performer on T2. S1 entry 01 supports C1, entry 
 ## Publication and authorization extensions
 
 Use synthetic users with no role, editor, reviewer, publisher and owner roles; unverified account variant. C1 exact evidence accepted only through explicit review; add dispute and source-rights expiry to invalidate eligibility. D1 draft never public; replacement revision and stale sequence test; no actual user provisioning. See PUB-01–07 in [schema proposal](./publication-authorization-schema.md). Not executed.
+
+## Administration and relationship extensions
+
+Use A1/A4 same-name identities, R1/R2 repeated T1 placements, distinct T2; synthetic source with explicit test-only rights. Exercise alias spelling conflicts, reordered billing/tracklist, stale mutation sequence, unrelated evidence, linked withdrawal and v1/v2 isolation. See ADM-01–08 in [proposal](./catalog-administration-schema.md); not executed.
