@@ -123,7 +123,7 @@ class CoreCatalogTest extends TestCase
         $this->assertRejected(fn () => Track::factory()->create(['medium_no' => -1]), '23514');
     }
 
-    public function test_cat_05_catalog_is_internal_and_referenced_deletion_is_restricted(): void
+    public function test_cat_05_working_catalog_is_hidden_and_referenced_deletion_is_restricted(): void
     {
         $this->assertDatabaseCount('artists', 0);
         $this->assertDatabaseCount('releases', 0);
@@ -134,9 +134,12 @@ class CoreCatalogTest extends TestCase
         $release->artists()->attach($artist->id, ['position' => 1]);
         Track::factory()->for($release)->for($recording)->create();
 
-        $this->get('/artists')->assertNotFound();
-        $this->get('/releases')->assertNotFound();
-        $this->get('/recordings')->assertNotFound();
+        $this->get('/artists')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/artists/'.$artist->id)->assertNotFound();
+        $this->get('/releases')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/releases/'.$release->id)->assertNotFound();
+        $this->get('/recordings')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/recordings/'.$recording->id)->assertNotFound();
         $this->assertRejected(fn () => $artist->delete(), '23001');
         $this->assertRejected(fn () => $release->delete(), '23001');
         $this->assertRejected(fn () => $recording->delete(), '23001');
