@@ -498,12 +498,12 @@ class PublicationService
     /** @return list<CatalogRevision> */
     private function active(Artist|Release|Recording $entity): array
     {
-        $active = [];
-        foreach ($entity->revisions()->orderBy('revision_no')->get() as $revision) {
-            if ($this->latestEvent($revision)?->action === 'published') {
-                $active[] = $revision;
-            }
-        }
+        $active = $entity->revisions()
+            ->whereRaw('(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?', ['published'])
+            ->orderBy('revision_no')
+            ->limit(2)
+            ->get()
+            ->all();
         $this->requireRule(count($active) <= 1, 'Ambiguous active publications.');
 
         return $active;
