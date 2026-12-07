@@ -11,9 +11,15 @@ for (const width of [1440, 390, 320]) {
         ]) {
             await page.goto('/' + kind);
             await page.getByRole('link', { name: title }).click();
-            await expect(page.getByRole('heading', { name: title })).toBeVisible();
-            await expect(page.getByText('SYNTHETIC public citation')).toBeVisible();
-            await expect(page.getByRole('heading', { name: 'Sources' })).toBeVisible();
+            await expect(
+                page.getByRole('heading', { name: title }),
+            ).toBeVisible();
+            await expect(
+                page.getByText('SYNTHETIC public citation'),
+            ).toBeVisible();
+            await expect(
+                page.getByRole('heading', { name: 'Sources' }),
+            ).toBeVisible();
             expect(
                 await page.evaluate(
                     () =>
