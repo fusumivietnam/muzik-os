@@ -7,6 +7,9 @@ for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.goto('/');
+        await expect
+            .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
+            .toBe('system');
         await expect(
             page.getByRole('heading', { name: 'Discover music' }),
         ).toBeVisible();
@@ -15,6 +18,9 @@ for (const width of [1440, 390, 320]) {
             page.getByRole('link', { name: 'Skip to content' }),
         ).toBeFocused();
         await page.getByRole('button', { name: 'Light', exact: true }).click();
+        await expect
+            .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
+            .toBe('light');
         await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
         await page.getByRole('button', { name: 'Dark', exact: true }).click();
         await expect(page.locator('html')).toHaveClass(/\bdark\b/);
