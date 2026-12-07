@@ -193,6 +193,10 @@ class CatalogController extends Controller
         $status = $evidence->contains('stance', 'disputes') ? 'disputed'
             : ($evidence->contains('stance', 'supports') ? 'supported' : 'unverified');
 
+        $verification = $this->publication->verificationState($claim);
+        $latestDecision = $verification['latest_decision'];
+        unset($verification['latest_decision']);
+
         return [
             'id' => $claim->id,
             'type' => $type,
@@ -200,8 +204,8 @@ class CatalogController extends Controller
             'value' => $value,
             'evidence_status' => $status,
             'evidence' => $evidence,
-            'latest_decision' => $claim->verifications()->orderByDesc('id')->first(['id', 'decision'])?->decision,
-            'verification' => $this->publication->verificationState($claim),
+            'latest_decision' => $latestDecision,
+            'verification' => $verification,
         ];
     }
 

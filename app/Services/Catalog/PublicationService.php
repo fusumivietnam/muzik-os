@@ -236,7 +236,7 @@ class PublicationService
             'asserted_display_title' => $claim->asserted_display_title];
     }
 
-    /** @return array{token: string, current: bool, latest_id: int|null, rights_ready: bool} */
+    /** @return array{token: string, current: bool, latest_id: int|null, rights_ready: bool, latest_decision: string|null} */
     public function verificationState(Credit|MetadataClaim|RelationshipClaim $claim): array
     {
         return $this->atomic(function () use ($claim) {
@@ -255,6 +255,7 @@ class PublicationService
                 'token' => $this->digest(['snapshot' => $snapshot, 'latest_id' => $latest?->id]),
                 'current' => $latest !== null && $this->matchesCurrentSnapshot($latest, $claim, $at, $snapshot),
                 'latest_id' => $latest?->id,
+                'latest_decision' => $latest?->decision,
                 'rights_ready' => $rightsReady,
             ];
         });

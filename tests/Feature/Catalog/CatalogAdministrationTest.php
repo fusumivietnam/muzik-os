@@ -303,6 +303,8 @@ class CatalogAdministrationTest extends TestCase
         $this->assertTrue($state['rights_ready']);
         $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "sources"')));
         $this->assertCount(2, $queries->filter(fn (string $sql) => str_contains($sql, 'from "source_rights"')));
+        $this->assertSame('accepted', $state['latest_decision']);
+        $this->assertCount(1, $queries->filter(fn (string $sql) => str_contains($sql, 'from "claim_verifications"')));
     }
 
     public function test_adm_06_catalog_lock_serializes_independent_postgres_connections(): void
