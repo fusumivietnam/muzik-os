@@ -6,9 +6,9 @@ type RecordData = {
     id: number;
     fields: { display_name?: string; title?: string; kind?: string; release_type?: string; release_date?: { year: number; month?: number; day?: number }; duration_ms?: number };
     aliases: { name: string }[];
-    billing: { artist_id: number; position: number }[];
-    tracks: { recording_id: number; medium_no: number; position: number; display_title: string | null }[];
-    credits: { artist_id: number; role: string }[];
+    billing: { artist_id: number; name: string; position: number }[];
+    tracks: { recording_id: number; name: string; medium_no: number; position: number; display_title: string | null }[];
+    credits: { artist_id: number; name: string; role: string }[];
     related: { type: string; id: number; name: string }[];
     citations: { assertion: Record<string, string | number>; title: string; publisher?: string | null; date?: string | null }[];
 };
@@ -32,17 +32,17 @@ export default function DiscoveryShow({ record }: { record: RecordData }) {
             <section className="mb-8 space-y-2" aria-labelledby="billing">
                 <h2 id="billing" className="text-xl font-semibold">Billing</h2>
                 {record.billing.length === 0 && <p className="text-muted-foreground">No published billing available.</p>}
-                {record.billing.map((entry) => <p key={entry.position}><Link className="underline" href={`/artists/${entry.artist_id}`}>Artist {entry.artist_id}</Link> · Position {entry.position}</p>)}
+                {record.billing.map((entry) => <p key={entry.position}><Link className="underline" href={`/artists/${entry.artist_id}`}>{entry.name}</Link> · Position {entry.position}</p>)}
             </section>
             <section className="mb-8 space-y-2" aria-labelledby="tracks">
                 <h2 id="tracks" className="text-xl font-semibold">Tracks</h2>
                 {record.tracks.length === 0 && <p className="text-muted-foreground">No published tracklist available.</p>}
-                {record.tracks.map((track) => <p key={`${track.medium_no}-${track.position}`}>{track.medium_no}.{track.position} · <Link className="underline" href={`/recordings/${track.recording_id}`}>{track.display_title ?? `Recording ${track.recording_id}`}</Link></p>)}
+                {record.tracks.map((track) => <p key={`${track.medium_no}-${track.position}`}>{track.medium_no}.{track.position} · <Link className="underline" href={`/recordings/${track.recording_id}`}>{track.display_title ?? track.name}</Link></p>)}
             </section>
             <section className="mb-8 space-y-2" aria-labelledby="credits">
                 <h2 id="credits" className="text-xl font-semibold">Credits</h2>
                 {record.credits.length === 0 && <p className="text-muted-foreground">No published credits available.</p>}
-                {record.credits.map((credit, index) => <p key={index}><Link className="underline" href={`/artists/${credit.artist_id}`}>Artist {credit.artist_id}</Link> · {credit.role}</p>)}
+                {record.credits.map((credit, index) => <p key={index}><Link className="underline" href={`/artists/${credit.artist_id}`}>{credit.name}</Link> · {credit.role}</p>)}
             </section>
             <section className="mb-8 space-y-2" aria-labelledby="related">
                 <h2 id="related" className="text-xl font-semibold">Related music</h2>
