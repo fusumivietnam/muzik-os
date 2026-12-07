@@ -127,6 +127,9 @@ class PublicCatalog
     /** @return array{items: list<array<string, mixed>>, next: string|null} */
     public function browse(?string $type, string $term, ?string $cursor): array
     {
+        if ($type !== null && ! in_array($type, self::TYPES, true)) {
+            throw ValidationException::withMessages(['type' => 'Invalid entity type.']);
+        }
         $types = $type === null ? self::TYPES : [$type];
         $start = 0;
         $after = 0;
@@ -155,6 +158,7 @@ class PublicCatalog
                     'artists' => 'artist_id',
                     'releases' => 'release_id',
                     'recordings' => 'recording_id',
+                    default => throw ValidationException::withMessages(['type' => 'Invalid entity type.']),
                 };
                 $query = CatalogRevision::query()->whereNotNull($column)->where($column, '>', $after)
                     ->whereRaw('(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?', ['published']);
