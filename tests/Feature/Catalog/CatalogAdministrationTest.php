@@ -427,7 +427,10 @@ class CatalogAdministrationTest extends TestCase
         $track = $m->saveTrack($owner, $release, $m->sequence($release), null, $recording->id, 1, 1, null, 'Test');
         $placement = $m->addRelationshipClaim($owner, $release, $m->sequence($release), ['kind' => 'track_placement', 'track_id' => $track->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => 1], 'Test');
         $placementId = $this->relationshipVerification($owner, $release, $source, $placement);
-        $releaseRevision = $p->createDraft($owner, $release, [$releaseName, $billingId, $placementId], 2);
+        $repeated = $m->saveTrack($owner, $release, $m->sequence($release), null, $recording->id, 1, 3, null, 'Test');
+        $repeatedPlacement = $m->addRelationshipClaim($owner, $release, $m->sequence($release), ['kind' => 'track_placement', 'track_id' => $repeated->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => 3], 'Test');
+        $repeatedId = $this->relationshipVerification($owner, $release, $source, $repeatedPlacement);
+        $releaseRevision = $p->createDraft($owner, $release, [$releaseName, $billingId, $placementId, $repeatedId], 2);
         $this->publish($owner, $releaseRevision);
         $this->get('/search?q=alias')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 1)->where('items.0.id', $artist->id));
         $this->get('/artists/'.$artist->id)->assertOk()->assertInertia(fn (Assert $page) => $page
@@ -444,10 +447,13 @@ class CatalogAdministrationTest extends TestCase
             ->where('record.tracks.0.recording_id', $recording->id)
             ->where('record.tracks.0.name', 'Synthetic recording')
             ->where('record.tracks.0.position', 1)
+            ->has('record.tracks', 2)
+            ->where('record.tracks.1.recording_id', $recording->id)
+            ->where('record.tracks.1.position', 3)
             ->missing('record.tracks.0.track_id'));
         $original = $p->eligibleProjection($release);
         $this->assertSame($recording->id, $original['tracks'][0]['recording_id']);
-        $m->reorderTracks($owner, $release, $m->sequence($release), [['id' => $track->id, 'medium_no' => 1, 'position' => 5]], 'Working reorder');
+        $m->reorderTracks($owner, $release, $m->sequence($release), [['id' => $track->id, 'medium_no' => 1, 'position' => 5], ['id' => $repeated->id, 'medium_no' => 1, 'position' => 3]], 'Working reorder');
         $this->assertSame($original, $p->eligibleProjection($release));
         $p->transition($owner, $recordingRevision, 'withdrawn', 'Synthetic withdrawal', 3);
         $this->assertNull($p->eligibleProjection($release));
