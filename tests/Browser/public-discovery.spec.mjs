@@ -26,44 +26,9 @@ for (const width of [1440, 390, 320]) {
             'light'
         ) {
             const diagnostic = await light.evaluate((button) => {
-                const keys = Object.keys(button);
-                const propsKey = keys.find((key) => key.startsWith('__reactProps
-        expect(runtimeErrors, 'Public page runtime errors').toEqual([]);
-        await expect(light).toBeFocused();
-        await expect
-            .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
-            .toBe('light');
-        await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
-        await page.getByRole('button', { name: 'Dark', exact: true }).click();
-        await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-        await page.getByRole('button', { name: 'System', exact: true }).click();
-        await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-        const query = page.getByLabel('Search music');
-        await query.fill('SYNTHETIC nonexistent result');
-        await query.press('Enter');
-        await expect(page.getByText('No results found.')).toBeVisible();
-        for (const name of ['Artists', 'Releases', 'Recordings']) {
-            await page
-                .getByRole('navigation', { name: 'Main navigation' })
-                .getByRole('link', { name, exact: true })
-                .click();
-            await expect(
-                page.getByRole('heading', { name, exact: true }),
-            ).toBeVisible();
-            await expect(page.getByText('No results found.')).toBeVisible();
-            expect(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        document.documentElement.clientWidth,
-                ),
-            ).toBe(true);
-        }
-        const response = await page.goto('/artists/124');
-        expect(response?.status()).toBe(404);
-    });
-}
-));
+                const propsKey = Object.keys(button).find((key) =>
+                    key.startsWith('__reactProps$'),
+                );
                 const root = document.getElementById('app');
 
                 return {
@@ -73,43 +38,9 @@ for (const width of [1440, 390, 320]) {
                         ? typeof button[propsKey]?.onClick
                         : 'missing',
                     reactRoot: root
-                        ? Object.keys(root).some((key) => key.startsWith('__reactContainer
-        expect(runtimeErrors, 'Public page runtime errors').toEqual([]);
-        await expect(light).toBeFocused();
-        await expect
-            .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
-            .toBe('light');
-        await expect(page.locator('html')).not.toHaveClass(/\bdark\b/);
-        await page.getByRole('button', { name: 'Dark', exact: true }).click();
-        await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-        await page.getByRole('button', { name: 'System', exact: true }).click();
-        await expect(page.locator('html')).toHaveClass(/\bdark\b/);
-        const query = page.getByLabel('Search music');
-        await query.fill('SYNTHETIC nonexistent result');
-        await query.press('Enter');
-        await expect(page.getByText('No results found.')).toBeVisible();
-        for (const name of ['Artists', 'Releases', 'Recordings']) {
-            await page
-                .getByRole('navigation', { name: 'Main navigation' })
-                .getByRole('link', { name, exact: true })
-                .click();
-            await expect(
-                page.getByRole('heading', { name, exact: true }),
-            ).toBeVisible();
-            await expect(page.getByText('No results found.')).toBeVisible();
-            expect(
-                await page.evaluate(
-                    () =>
-                        document.documentElement.scrollWidth <=
-                        document.documentElement.clientWidth,
-                ),
-            ).toBe(true);
-        }
-        const response = await page.goto('/artists/124');
-        expect(response?.status()).toBe(404);
-    });
-}
-))
+                        ? Object.keys(root).some((key) =>
+                              key.startsWith('__reactContainer$'),
+                          )
                         : false,
                     storedAppearance: localStorage.getItem('appearance'),
                     documentClass: document.documentElement.className,
