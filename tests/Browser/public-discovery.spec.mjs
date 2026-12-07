@@ -29,7 +29,9 @@ for (const width of [1440, 390, 320]) {
                 .getByRole('navigation', { name: 'Main navigation' })
                 .getByRole('link', { name, exact: true })
                 .click();
-            await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+            await expect(
+                page.getByRole('heading', { name, exact: true }),
+            ).toBeVisible();
             await expect(page.getByText('No results found.')).toBeVisible();
             expect(
                 await page.evaluate(
