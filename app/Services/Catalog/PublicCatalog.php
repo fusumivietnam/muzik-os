@@ -1,0 +1,116 @@
+<?php
+
+namespace App\Services\Catalog;
+
+use App\Models\Artist;
+use App\Models\CatalogRevision;
+use App\Models\Recording;
+use App\Models\Release;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Validation\ValidationException;
+
+class PublicCatalog
+{
+    private const TYPES = ['artists', 'releases', 'recordings'];
+
+    public function __construct(private PublicationService $publication) {}
+
+    /** @return array<string, mixed>|null */
+    public function detail(string $type, int $id): ?array
+    {
+        return CatalogTransaction::run(fn () => $this->read($type, $id));
+    }
+
+    /** @return array<string, mixed>|null */
+    private function read(string $type, int $id): ?array
+    {
+        $entity = match ($type) {
+            'artists' => Artist::query()->find($id),
+            'releases' => Release::query()->find($id),
+            'recordings' => Recording::query()->find($id),
+            default => null,
+        };
+        if ($entity === null || ($projection = $this->publication->publicProjection($entity)) === null) {
+            return null;
+        }
+        $payload = $projection['payload'];
+        $fields = match ($type) {
+            'artists' => ['display_name', 'kind'],
+            'releases' => ['title', 'release_type', 'release_date'],
+            default => ['title', 'duration_ms'],
+        };
+
+        return [
+            'type' => $type,
+            'id' => $id,
+            'fields' => array_intersect_key($payload['fields'], array_flip($fields)),
+            'aliases' => array_map(fn (array $row) => ['name' => $row['name']], $payload['aliases'] ?? []),
+            'billing' => array_map(fn (array $row) => ['artist_id' => $row['artist_id'], 'position' => $row['position']], $payload['billing'] ?? []),
+            'tracks' => array_map(fn (array $row) => ['recording_id' => $row['recording_id'], 'medium_no' => $row['medium_no'], 'position' => $row['position'], 'display_title' => $row['display_title']], $payload['tracks'] ?? []),
+            'credits' => array_map(fn (array $row) => ['artist_id' => $row['artist_id'], 'role' => $row['role']], $payload['credits']),
+            'citations' => $projection['citations'],
+        ];
+    }
+
+    /** @return array{items: list<array<string, mixed>>, next: string|null} */
+    public function browse(?string $type, string $term, ?string $cursor): array
+    {
+        $types = $type === null ? self::TYPES : [$type];
+        $start = 0;
+        $after = 0;
+        if ($cursor !== null) {
+            try {
+                $decoded = json_decode(Crypt::decryptString($cursor), true);
+            } catch (DecryptException) {
+                throw ValidationException::withMessages(['cursor' => 'Invalid continuation.']);
+            }
+            if (! is_array($decoded) || ($decoded['type'] ?? null) !== $type || ($decoded['term'] ?? null) !== $term
+                || ! is_int($decoded['index'] ?? null) || ! isset($types[$decoded['index']])
+                || ! is_int($decoded['after'] ?? null) || $decoded['after'] < 0) {
+                throw ValidationException::withMessages(['cursor' => 'Invalid continuation.']);
+            }
+            $start = $decoded['index'];
+            $after = $decoded['after'];
+        }
+
+        return CatalogTransaction::run(function () use ($types, $type, $term, $start, $after) {
+            $items = [];
+            $examined = 0;
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+            for ($index = $start; $index < count($types); $index++) {
+                $kind = $types[$index];
+                $column = match ($kind) {
+                    'artists' => 'artist_id',
+                    'releases' => 'release_id',
+                    'recordings' => 'recording_id',
+                };
+                $query = CatalogRevision::query()->whereNotNull($column)->where($column, '>', $after)
+                    ->whereRaw("(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?", ['published']);
+                if ($term !== '') {
+                    $query->where(function ($query) use ($pattern, $kind) {
+                        $query->whereRaw("payload->'fields'->>? ILIKE ? ESCAPE '!'", [$kind === 'artists' ? 'display_name' : 'title', $pattern]);
+                        if ($kind === 'artists') {
+                            $query->orWhereRaw("exists (select 1 from jsonb_array_elements(coalesce(payload->'aliases', '[]'::jsonb)) as alias where alias->>'name' ILIKE ? ESCAPE '!')", [$pattern]);
+                        }
+                    });
+                }
+                $ids = $query->select($column)->distinct()->orderBy($column)->limit(101 - $examined)->pluck($column);
+                foreach ($ids as $id) {
+                    if ($examined === 100 || count($items) === 20) {
+                        return ['items' => $items, 'next' => Crypt::encryptString(json_encode(['type' => $type, 'term' => $term, 'index' => $index, 'after' => $after], JSON_THROW_ON_ERROR))];
+                    }
+                    $after = (int) $id;
+                    $examined++;
+                    $row = $this->read($kind, $after);
+                    if ($row !== null) {
+                        $items[] = ['type' => $kind, 'id' => $after, 'name' => $row['fields'][$kind === 'artists' ? 'display_name' : 'title']];
+                    }
+                }
+                $after = 0;
+            }
+
+            return ['items' => $items, 'next' => null];
+        });
+    }
+}
