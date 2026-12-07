@@ -518,6 +518,58 @@ class PublicationService
         });
     }
 
+    /**
+     * Public read contract: validate the same selected manifest before exposing
+     * any assertion attribution. Locators and URLs require separate permission.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function publicProjection(Artist|Release|Recording $entity): ?array
+    {
+        return $this->atomic(function () use ($entity) {
+            try {
+                $entity = $this->lockEntity($entity);
+                $at = now();
+                $revision = $this->active($entity)[0] ?? null;
+                if ($revision === null) {
+                    return null;
+                }
+                $payload = $this->validateRevision($revision, $entity, $at);
+                $this->validateDependencies($revision, $at);
+                $citations = [];
+                foreach ($revision->verifications()->orderBy('claim_verifications.id')->get() as $verification) {
+                    $claim = $verification->claim_snapshot;
+                    $assertion = match ($claim['type']) {
+                        'metadata' => ['type' => 'metadata', 'field' => $claim['field']],
+                        'credit' => ['type' => 'credit', 'artist_id' => $claim['artist_id'], 'role' => $claim['role_code']],
+                        'relationship' => match ($claim['kind']) {
+                            'alias' => ['type' => 'alias', 'name' => $claim['asserted_alias']],
+                            'release_billing', 'recording_billing' => ['type' => 'billing', 'artist_id' => $claim['billed_artist_id'], 'position' => $claim['asserted_position']],
+                            'track_placement' => ['type' => 'track', 'medium_no' => $claim['asserted_medium_no'], 'position' => $claim['asserted_position']],
+                            default => throw new DomainException('Unknown relationship assertion.'),
+                        },
+                        default => throw new DomainException('Unknown assertion.'),
+                    };
+                    foreach ($verification->evidence_snapshot as $evidence) {
+                        if ($evidence['stance'] !== 'supports') {
+                            continue;
+                        }
+                        $citations[] = [
+                            'assertion' => $assertion,
+                            'title' => $evidence['source_title'],
+                            'publisher' => $evidence['source_publisher'],
+                            'date' => $evidence['source_date'],
+                        ];
+                    }
+                }
+
+                return ['payload' => $payload, 'citations' => $citations];
+            } catch (DomainException) {
+                return null;
+            }
+        });
+    }
+
     /** @return array<string, mixed>|null */
     private function projection(Artist|Release|Recording $entity, CarbonInterface $at): ?array
     {
