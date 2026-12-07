@@ -478,7 +478,15 @@ class PublicationService
     /** @return array<string, mixed> */
     private function validateRevision(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at): array
     {
-        $manifest = $revision->verifications()->orderBy('claim_verifications.id')->get();
+        return $this->validateManifest($revision, $entity, $at, $revision->verifications()->orderBy('claim_verifications.id')->get());
+    }
+
+    /**
+     * @param  iterable<ClaimVerification>  $manifest
+     * @return array<string, mixed>
+     */
+    private function validateManifest(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at, iterable $manifest): array
+    {
         $schema = $revision->payload['schema'] ?? null;
         $payload = $this->payload($entity, $manifest, $at, is_int($schema) ? $schema : throw new DomainException('Invalid projection schema.'));
         $this->requireRule($this->same($revision->payload, $payload)
@@ -534,10 +542,11 @@ class PublicationService
                 if ($revision === null) {
                     return null;
                 }
-                $payload = $this->validateRevision($revision, $entity, $at);
-                $this->validateDependencies($revision, $at);
+                $manifest = $revision->verifications()->orderBy('claim_verifications.id')->get();
+                $payload = $this->validateManifest($revision, $entity, $at, $manifest);
+                $this->validateManifestDependencies($manifest, $at);
                 $citations = [];
-                foreach ($revision->verifications()->orderBy('claim_verifications.id')->get() as $verification) {
+                foreach ($manifest as $verification) {
                     $claim = $verification->claim_snapshot;
                     $assertion = match ($claim['type']) {
                         'metadata' => ['type' => 'metadata', 'field' => $claim['field']],
@@ -585,7 +594,13 @@ class PublicationService
 
     private function validateDependencies(CatalogRevision $revision, CarbonInterface $at): void
     {
-        foreach ($revision->verifications()->get() as $verification) {
+        $this->validateManifestDependencies($revision->verifications()->get(), $at);
+    }
+
+    /** @param iterable<ClaimVerification> $manifest */
+    private function validateManifestDependencies(iterable $manifest, CarbonInterface $at): void
+    {
+        foreach ($manifest as $verification) {
             if ($verification->credit_id !== null) {
                 $credit = Credit::query()->lockForUpdate()->findOrFail($verification->credit_id);
                 $artist = Artist::query()->lockForUpdate()->findOrFail($credit->artist_id);

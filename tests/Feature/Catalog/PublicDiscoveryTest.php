@@ -97,6 +97,8 @@ class PublicDiscoveryTest extends TestCase
         fwrite(STDERR, sprintf("Public discovery query counts: 20 rows=%d; 1 row=%d\n", $firstCount, $singleCount));
         $this->assertGreaterThan(0, $singleCount);
         $this->assertLessThanOrEqual(20 * $singleCount, $firstCount);
+        $this->assertLessThanOrEqual(282, $firstCount);
+        $this->assertLessThanOrEqual(16, $singleCount);
         $this->assertCount(1, $single['items']);
         $this->assertSame(array_slice($ids, 0, 20), array_column($first['items'], 'id'));
         $this->assertNotNull($first['next']);
