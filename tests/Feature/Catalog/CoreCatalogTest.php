@@ -11,6 +11,7 @@ use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class CoreCatalogTest extends TestCase
@@ -134,11 +135,11 @@ class CoreCatalogTest extends TestCase
         $release->artists()->attach($artist->id, ['position' => 1]);
         Track::factory()->for($release)->for($recording)->create();
 
-        $this->get('/artists')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/artists')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
         $this->get('/artists/'.$artist->id)->assertNotFound();
-        $this->get('/releases')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/releases')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
         $this->get('/releases/'.$release->id)->assertNotFound();
-        $this->get('/recordings')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/recordings')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
         $this->get('/recordings/'.$recording->id)->assertNotFound();
         $this->assertRejected(fn () => $artist->delete(), '23001');
         $this->assertRejected(fn () => $release->delete(), '23001');
