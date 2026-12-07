@@ -61,7 +61,7 @@ class PublicCatalog
         foreach ($kinds as $kind) {
             $column = $kind === 'releases' ? 'release_id' : 'recording_id';
             $query = CatalogRevision::query()->whereNotNull($column)
-                ->whereRaw("(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?", ['published']);
+                ->whereRaw('(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?', ['published']);
             if ($type === 'artists') {
                 $query->where(function ($query) use ($id) {
                     $match = json_encode([['artist_id' => $id]], JSON_THROW_ON_ERROR);
@@ -157,7 +157,7 @@ class PublicCatalog
                     'recordings' => 'recording_id',
                 };
                 $query = CatalogRevision::query()->whereNotNull($column)->where($column, '>', $after)
-                    ->whereRaw("(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?", ['published']);
+                    ->whereRaw('(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?', ['published']);
                 if ($term !== '') {
                     $query->where(function ($query) use ($pattern, $kind) {
                         $query->whereRaw("payload->'fields'->>? ILIKE ? ESCAPE '!'", [$kind === 'artists' ? 'display_name' : 'title', $pattern]);
