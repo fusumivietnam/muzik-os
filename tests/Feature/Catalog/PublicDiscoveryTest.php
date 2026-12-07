@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Catalog\PublicationService;
 use App\Services\Catalog\PublicCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -103,6 +104,36 @@ class PublicDiscoveryTest extends TestCase
         $this->assertNull($second['next']);
         $this->getJson('/artists?'.http_build_query(['q' => 'Different', 'cursor' => $first['next']]))->assertUnprocessable();
         $this->getJson('/releases?'.http_build_query(['q' => 'Synthetic', 'cursor' => $first['next']]))->assertUnprocessable();
+    }
+
+    public function test_ineligible_candidates_consume_the_scan_budget_without_leaking_results(): void
+    {
+        $owner = User::factory()->create(['catalog_role' => 'owner']);
+        $source = Source::factory()->create(['title' => 'Synthetic candidate source']);
+        $service = app(PublicationService::class);
+        $reference = $service->recordRights($owner, $source, 'reference_metadata', 'allowed', 'Synthetic decision', 'Test only');
+        $service->recordRights($owner, $source, 'factual_extraction', 'allowed', 'Synthetic decision', 'Test only');
+        $ids = [];
+        for ($i = 0; $i < 101; $i++) {
+            $artist = Artist::factory()->create();
+            $ids[] = $artist->id;
+            $claim = MetadataClaim::factory()->for($artist)->create(['field' => 'display_name', 'asserted_value' => 'Synthetic candidate']);
+            Evidence::factory()->for($source)->create(['credit_id' => null, 'metadata_claim_id' => $claim->id]);
+            $verification = $service->verify($owner, $claim, 'accepted', 'Synthetic verification');
+            $revision = $service->createDraft($owner, $artist, [$verification->id]);
+            $service->transition($owner, $revision, 'submitted', 'Synthetic submit', 0);
+            $service->transition($owner, $revision, 'accepted', 'Synthetic review', 1);
+            $service->transition($owner, $revision, 'published', 'Synthetic publish', 2);
+        }
+        $service->recordRights($owner, $source, 'reference_metadata', 'denied', 'Synthetic revocation', 'Test only', $reference->id);
+        $catalog = app(PublicCatalog::class);
+        $first = $catalog->browse('artists', 'Synthetic candidate', null);
+        $this->assertSame([], $first['items']);
+        $this->assertNotNull($first['next']);
+        $cursor = json_decode(Crypt::decryptString($first['next']), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame($ids[99], $cursor['after']);
+        $second = $catalog->browse('artists', 'Synthetic candidate', $first['next']);
+        $this->assertSame(['items' => [], 'next' => null], $second);
     }
 
     public function test_revoked_source_rights_hide_public_snapshot_and_citations(): void
