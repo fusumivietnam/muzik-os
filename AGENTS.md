@@ -31,6 +31,7 @@
 - Report changed paths, exact SHA/PR, actual checks and their outcomes, unexecuted checks, blocker and any decision outside explicit guidance. R0 runnable foundation has priority; approved blueprint is direction, not permission to implement later features.
 
 ## Evidence-First Engineering Protocol (approved)
+- Discover repository-native [Project Skills](docs/engineering/skills.md) manually for the relevant task; they supplement, never replace, canonical rules.
 - Follow [engineering verification protocol](docs/engineering/verification.md). Before writing, establish the exact approved business rule, data/interface contract, existing implementation and executable acceptance. Unknown material facts are blockers, not defaults.
 - Use locked upstream tools to determine formatting, types and tests. Prefer preflight before push when an authorized runtime exists. Otherwise explicitly disclose that CI is the first executable check; never infer a passing result.
 - On deterministic failure use the actual diagnostic or generated patch. Do not commit guessed formatter corrections; inspect the formatter-produced diff and apply only relevant changes. No blind retries, relaxed checks, suppression or baseline resets.
