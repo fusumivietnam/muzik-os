@@ -9,6 +9,10 @@
 ## Upstream-first UI (approved)
 - Starter Native supersedes M+. Preserve official starter typography, theme, CSS tokens, shadcn/ui primitives, authentication, appearance and internal app layout. Reuse → configure → extend → create only when necessary. Public layout and music-specific components are the only new UI layers. Review directly on the integrated starter; do not maintain a separate prototype or adopt M+ CSS. Docs retain native Docusaurus Classic. No baseline until human acceptance.
 
+## Specification-driven delivery
+- Follow [delivery constitution](docs/engineering/constitution.md), [specification workflow](docs/engineering/specification-workflow.md) and [Specification Index](docs/specification-index.md). Existing domain specs and verification protocol remain canonical; do not copy their requirements into new templates.
+- Select best fit over latest: supported, compatible, secure and verified upstream versions; no speculative upgrades or optimization. Record measured need, alternatives, acceptance and rollback for material changes.
+
 ## Vibe coding delivery
 - Understand outcome, business rules, scope and testable acceptance before implementation. For material UX/UI changes, obtain approval of the visual concept and review directly on the integrated Starter Native implementation; preserve upstream tokens unless explicitly approved otherwise. Derive Playwright baselines only from human-accepted implementation. Never overwrite approved design or reset baselines to hide defects.
 - Use a stable Feature ID when a feature spans specs, design and evidence; small fixes need only a concise issue. Durable business rules live in specs; executable acceptance lives in Issues. Link rather than duplicate.
