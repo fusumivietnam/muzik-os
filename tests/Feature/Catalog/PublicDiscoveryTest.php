@@ -94,6 +94,7 @@ class PublicDiscoveryTest extends TestCase
             DB::disableQueryLog();
             DB::flushQueryLog();
         }
+        fwrite(STDERR, sprintf("Public discovery query counts: 20 rows=%d; 1 row=%d\n", $firstCount, $singleCount));
         $this->assertGreaterThan(0, $singleCount);
         $this->assertLessThanOrEqual(20 * $singleCount, $firstCount);
         $this->assertCount(1, $single['items']);

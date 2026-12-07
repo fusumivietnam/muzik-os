@@ -53,3 +53,21 @@ for (const width of [1440, 390, 320]) {
         ).toBeVisible();
     });
 }
+
+test('bounded concurrent guest discovery requests', async ({ request }) => {
+    const paths = [
+        '/artists',
+        '/releases',
+        '/recordings',
+        '/search?q=SYNTHETIC%20public',
+    ];
+    const started = Date.now();
+    const responses = await Promise.all(
+        paths.map((path) => request.get(path, { timeout: 15000 })),
+    );
+    for (const response of responses) {
+        expect(response.status()).toBe(200);
+        expect(await response.text()).toContain('SYNTHETIC public');
+    }
+    console.log('Concurrent guest smoke elapsed ms:', Date.now() - started);
+});
