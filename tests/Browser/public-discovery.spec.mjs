@@ -15,10 +15,14 @@ for (const width of [1440, 390, 320]) {
         await expect(
             page.getByRole('heading', { name: 'Discover music' }),
         ).toBeVisible();
+        const header = page.getByRole('banner');
+        const headerBeforeFocus = await header.boundingBox();
+        expect(headerBeforeFocus).not.toBeNull();
         await page.keyboard.press('Tab');
         await expect(
             page.getByRole('link', { name: 'Skip to content' }),
         ).toBeFocused();
+        expect(await header.boundingBox()).toEqual(headerBeforeFocus);
         const light = page.getByRole('button', { name: 'Light', exact: true });
         const events = [];
         await page.exposeFunction('recordAppearanceClick', (stage) => {
