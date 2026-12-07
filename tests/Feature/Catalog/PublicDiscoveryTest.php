@@ -8,6 +8,7 @@ use App\Models\MetadataClaim;
 use App\Models\Source;
 use App\Models\User;
 use App\Services\Catalog\PublicationService;
+use App\Services\Catalog\PublicCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -57,5 +58,36 @@ class PublicDiscoveryTest extends TestCase
         $service->transition($owner, $revision, 'withdrawn', 'Synthetic withdrawal', 3);
         $this->get($url)->assertNotFound();
         $this->get('/search?q=synthetic')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 0));
+    }
+
+    public function test_browse_continuation_is_bounded_and_bound_to_query_and_type(): void
+    {
+        $owner = User::factory()->create(['catalog_role' => 'owner']);
+        $source = Source::factory()->create(['title' => 'Synthetic pagination source']);
+        $service = app(PublicationService::class);
+        foreach (['reference_metadata', 'factual_extraction'] as $scope) {
+            $service->recordRights($owner, $source, $scope, 'allowed', 'Synthetic decision', 'Test only');
+        }
+        $ids = [];
+        for ($i = 0; $i < 21; $i++) {
+            $artist = Artist::factory()->create();
+            $ids[] = $artist->id;
+            $claim = MetadataClaim::factory()->for($artist)->create(['field' => 'display_name', 'asserted_value' => 'Synthetic same name']);
+            Evidence::factory()->for($source)->create(['credit_id' => null, 'metadata_claim_id' => $claim->id]);
+            $verification = $service->verify($owner, $claim, 'accepted', 'Synthetic verification');
+            $revision = $service->createDraft($owner, $artist, [$verification->id]);
+            $service->transition($owner, $revision, 'submitted', 'Synthetic submit', 0);
+            $service->transition($owner, $revision, 'accepted', 'Synthetic review', 1);
+            $service->transition($owner, $revision, 'published', 'Synthetic publish', 2);
+        }
+        $catalog = app(PublicCatalog::class);
+        $first = $catalog->browse('artists', 'Synthetic', null);
+        $this->assertSame(array_slice($ids, 0, 20), array_column($first['items'], 'id'));
+        $this->assertNotNull($first['next']);
+        $second = $catalog->browse('artists', 'Synthetic', $first['next']);
+        $this->assertSame(array_slice($ids, 20), array_column($second['items'], 'id'));
+        $this->assertNull($second['next']);
+        $this->getJson('/artists?'.http_build_query(['q' => 'Different', 'cursor' => $first['next']]))->assertUnprocessable();
+        $this->getJson('/releases?'.http_build_query(['q' => 'Synthetic', 'cursor' => $first['next']]))->assertUnprocessable();
     }
 }
