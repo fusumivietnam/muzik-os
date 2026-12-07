@@ -15,7 +15,7 @@ for (const width of [1440, 390, 320]) {
                 page.getByRole('heading', { name: title }),
             ).toBeVisible();
             await expect(
-                page.getByText('SYNTHETIC public citation'),
+                page.getByText('SYNTHETIC public citation').first(),
             ).toBeVisible();
             await expect(
                 page.getByRole('heading', { name: 'Sources' }),
@@ -28,6 +28,22 @@ for (const width of [1440, 390, 320]) {
                 ),
             ).toBe(true);
         }
+        const related = page.getByRole('region', { name: 'Related music' });
+        await related
+            .getByRole('link', { name: 'SYNTHETIC public release' })
+            .click();
+        const tracks = page.getByRole('region', { name: 'Tracks' });
+        await expect(tracks.locator('p')).toHaveText([
+            '1.1 · SYNTHETIC public recording',
+            '1.3 · SYNTHETIC public recording',
+        ]);
+        await tracks.getByRole('link').first().click();
+        const billing = page.getByRole('region', { name: 'Billing' });
+        await billing.getByRole('link', { name: 'SYNTHETIC public —' }).click();
+        await expect(
+            page.getByText('Alias: SYNTHETIC public alias'),
+        ).toBeVisible();
+        await expect(related.getByRole('link')).toHaveCount(2);
         await page.goto('/search?q=SYNTHETIC%20public');
         await expect(
             page.getByRole('link', { name: 'SYNTHETIC public recording' }),

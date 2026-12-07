@@ -57,9 +57,30 @@ class PublicDiscoveryVisualSeeder extends Seeder
             };
 
             $name = $verify($artist, 'SYNTHETIC public — '.str_repeat('Tên tiếng Việt rất dài ', 6).'Artist');
-            $publish($p->createDraft($owner, $artist, [$name]));
-            $publish($p->createDraft($owner, $recording, [$verify($recording, 'SYNTHETIC public recording')]));
-            $publish($p->createDraft($owner, $release, [$verify($release, 'SYNTHETIC public release')]));
+            $relationship = function (Artist|Recording|Release $entity, array $assertion) use ($m, $p, $owner, $source): int {
+                $claim = $m->addRelationshipClaim($owner, $entity, $m->sequence($entity), $assertion, 'Synthetic relationship');
+                $m->addEvidence($owner, $entity, $m->sequence($entity), $claim, $source, 'Synthetic relationship', 'supports', 'Synthetic evidence');
+
+                return $p->verify($owner, $claim, 'accepted', 'Synthetic review')->id;
+            };
+            $alias = $m->addAlias($owner, $artist, $m->sequence($artist), 'SYNTHETIC public alias', 'Visual fixture');
+            $aliasId = $relationship($artist, ['kind' => 'alias', 'artist_alias_id' => $alias->id, 'asserted_alias' => $alias->name]);
+            $publish($p->createDraft($owner, $artist, [$name, $aliasId], 2));
+
+            $recordingName = $verify($recording, 'SYNTHETIC public recording');
+            $m->addBilling($owner, $recording, $m->sequence($recording), $artist->id, 1, 'Visual fixture');
+            $recordingBilling = $relationship($recording, ['kind' => 'recording_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1]);
+            $publish($p->createDraft($owner, $recording, [$recordingName, $recordingBilling], 2));
+
+            $releaseName = $verify($release, 'SYNTHETIC public release');
+            $m->addBilling($owner, $release, $m->sequence($release), $artist->id, 1, 'Visual fixture');
+            $releaseBilling = $relationship($release, ['kind' => 'release_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1]);
+            $verifications = [$releaseName, $releaseBilling];
+            foreach ([1, 3] as $position) {
+                $track = $m->saveTrack($owner, $release, $m->sequence($release), null, $recording->id, 1, $position, null, 'Visual fixture');
+                $verifications[] = $relationship($release, ['kind' => 'track_placement', 'track_id' => $track->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => $position]);
+            }
+            $publish($p->createDraft($owner, $release, $verifications, 2));
         });
     }
 }
