@@ -31,13 +31,13 @@ class PublicDiscoveryTest extends TestCase
     {
         $owner = User::factory()->create(['catalog_role' => 'owner']);
         $artist = Artist::factory()->create(['display_name' => 'Synthetic working name']);
-        $source = Source::factory()->create(['title' => 'Synthetic source']);
+        $source = Source::factory()->create(['title' => 'Synthetic source', 'reference_uri' => 'https://example.invalid/private-source']);
         $service = app(PublicationService::class);
         foreach (['reference_metadata', 'factual_extraction'] as $scope) {
             $service->recordRights($owner, $source, $scope, 'allowed', 'Synthetic decision', 'Test only');
         }
         $claim = MetadataClaim::factory()->for($artist)->create(['field' => 'display_name', 'asserted_value' => 'Synthetic 100% artist']);
-        Evidence::factory()->for($source)->create(['credit_id' => null, 'metadata_claim_id' => $claim->id]);
+        Evidence::factory()->for($source)->create(['credit_id' => null, 'metadata_claim_id' => $claim->id, 'locator' => 'Synthetic private locator']);
         $verification = $service->verify($owner, $claim, 'accepted', 'Synthetic verification');
         $revision = $service->createDraft($owner, $artist, [$verification->id]);
         $url = '/artists/'.$artist->id;
@@ -50,9 +50,16 @@ class PublicDiscoveryTest extends TestCase
             ->where('record.fields.display_name', 'Synthetic 100% artist')
             ->missing('record.payload')
             ->missing('record.revision_id')
+            ->has('record.citations', 1)
+            ->has('record.citations.0', 4)
+            ->where('record.citations.0.assertion', ['type' => 'metadata', 'field' => 'display_name'])
             ->where('record.citations.0.title', 'Synthetic source')
+            ->has('record.citations.0.publisher')
+            ->has('record.citations.0.date')
             ->missing('record.citations.0.locator')
-            ->missing('record.citations.0.source_id'));
+            ->missing('record.citations.0.source_id'))
+            ->assertDontSee('https://example.invalid/private-source')
+            ->assertDontSee('Synthetic private locator');
         $this->get('/search?q=100%25')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 1));
         $this->get('/search?q=working')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 0));
         $this->get('/search?q=_')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 0));
@@ -167,6 +174,8 @@ class PublicDiscoveryTest extends TestCase
         $this->getJson('/search?q%5B%5D=synthetic')->assertUnprocessable();
         $this->getJson('/search?q='.str_repeat('a', 121))->assertUnprocessable();
         $this->getJson('/search?cursor='.str_repeat('a', 4097))->assertUnprocessable();
+        $this->getJson('/search?cursor=invalid')->assertUnprocessable();
+        $this->getJson('/search?q=%20&cursor=invalid')->assertUnprocessable();
 
         $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
         for ($i = 0; $i < 60; $i++) {

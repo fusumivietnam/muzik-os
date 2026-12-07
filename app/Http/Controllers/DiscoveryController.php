@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Catalog\PublicCatalog;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -28,6 +29,9 @@ class DiscoveryController extends Controller
     {
         $input = $request->validate(['q' => 'nullable|string|max:120', 'cursor' => 'nullable|string|max:4096']);
         $term = trim($input['q'] ?? '');
+        if ($type === null && $term === '' && isset($input['cursor'])) {
+            throw ValidationException::withMessages(['cursor' => 'Invalid continuation.']);
+        }
         $result = $type === null && $term === ''
             ? ['items' => [], 'next' => null]
             : $catalog->browse($type, $term, $input['cursor'] ?? null);
