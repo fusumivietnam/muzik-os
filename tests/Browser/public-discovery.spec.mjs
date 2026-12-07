@@ -4,6 +4,8 @@ for (const width of [1440, 390, 320]) {
     test(`public discovery navigation and appearance at ${width}px`, async ({
         page,
     }) => {
+        const runtimeErrors = [];
+        page.on('pageerror', (error) => runtimeErrors.push(error.message));
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.goto('/');
@@ -17,7 +19,10 @@ for (const width of [1440, 390, 320]) {
         await expect(
             page.getByRole('link', { name: 'Skip to content' }),
         ).toBeFocused();
-        await page.getByRole('button', { name: 'Light', exact: true }).click();
+        const light = page.getByRole('button', { name: 'Light', exact: true });
+        await light.click();
+        expect(runtimeErrors, 'Public page runtime errors').toEqual([]);
+        await expect(light).toBeFocused();
         await expect
             .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
             .toBe('light');
