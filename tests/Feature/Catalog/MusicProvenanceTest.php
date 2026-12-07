@@ -16,6 +16,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class MusicProvenanceTest extends TestCase
@@ -157,7 +158,7 @@ class MusicProvenanceTest extends TestCase
         $this->assertRejected(fn () => SourceRight::factory()->create(['decision_reference' => ' ']), '23514');
     }
 
-    public function test_prov_06_catalog_stays_internal_and_never_fetches_sources(): void
+    public function test_prov_06_unpublished_provenance_stays_internal_and_never_fetches_sources(): void
     {
         Http::preventStrayRequests();
         foreach (['credit_roles', 'credits', 'metadata_claims', 'sources', 'evidence', 'source_rights'] as $table) {
@@ -169,7 +170,7 @@ class MusicProvenanceTest extends TestCase
         $this->get('/credits')->assertNotFound();
         $this->get('/sources')->assertNotFound();
         $this->get('/evidence')->assertNotFound();
-        $this->get('/recordings')->assertNotFound();
+        $this->get('/recordings')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
         Http::assertNothingSent();
     }
 

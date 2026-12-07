@@ -478,7 +478,15 @@ class PublicationService
     /** @return array<string, mixed> */
     private function validateRevision(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at): array
     {
-        $manifest = $revision->verifications()->orderBy('claim_verifications.id')->get();
+        return $this->validateManifest($revision, $entity, $at, $revision->verifications()->orderBy('claim_verifications.id')->get());
+    }
+
+    /**
+     * @param  iterable<ClaimVerification>  $manifest
+     * @return array<string, mixed>
+     */
+    private function validateManifest(CatalogRevision $revision, Artist|Release|Recording $entity, CarbonInterface $at, iterable $manifest): array
+    {
         $schema = $revision->payload['schema'] ?? null;
         $payload = $this->payload($entity, $manifest, $at, is_int($schema) ? $schema : throw new DomainException('Invalid projection schema.'));
         $this->requireRule($this->same($revision->payload, $payload)
@@ -490,15 +498,15 @@ class PublicationService
     /** @return list<CatalogRevision> */
     private function active(Artist|Release|Recording $entity): array
     {
-        $active = [];
-        foreach ($entity->revisions()->orderBy('revision_no')->get() as $revision) {
-            if ($this->latestEvent($revision)?->action === 'published') {
-                $active[] = $revision;
-            }
-        }
+        $active = $entity->revisions()
+            ->whereRaw('(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?', ['published'])
+            ->orderBy('revision_no')
+            ->limit(2)
+            ->get()
+            ->all();
         $this->requireRule(count($active) <= 1, 'Ambiguous active publications.');
 
-        return $active;
+        return array_values($active);
     }
 
     /**
@@ -512,6 +520,59 @@ class PublicationService
         return $this->atomic(function () use ($entity) {
             try {
                 return $this->projection($this->lockEntity($entity), now());
+            } catch (DomainException) {
+                return null;
+            }
+        });
+    }
+
+    /**
+     * Public read contract: validate the same selected manifest before exposing
+     * any assertion attribution. Locators and URLs require separate permission.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function publicProjection(Artist|Release|Recording $entity): ?array
+    {
+        return $this->atomic(function () use ($entity) {
+            try {
+                $entity = $this->lockEntity($entity);
+                $at = now();
+                $revision = $this->active($entity)[0] ?? null;
+                if ($revision === null) {
+                    return null;
+                }
+                $manifest = $revision->verifications()->orderBy('claim_verifications.id')->get();
+                $payload = $this->validateManifest($revision, $entity, $at, $manifest);
+                $this->validateManifestDependencies($manifest, $at);
+                $citations = [];
+                foreach ($manifest as $verification) {
+                    $claim = $verification->claim_snapshot;
+                    $assertion = match ($claim['type']) {
+                        'metadata' => ['type' => 'metadata', 'field' => $claim['field']],
+                        'credit' => ['type' => 'credit', 'artist_id' => $claim['artist_id'], 'role' => $claim['role_code']],
+                        'relationship' => match ($claim['kind']) {
+                            'alias' => ['type' => 'alias', 'name' => $claim['asserted_alias']],
+                            'release_billing', 'recording_billing' => ['type' => 'billing', 'artist_id' => $claim['billed_artist_id'], 'position' => $claim['asserted_position']],
+                            'track_placement' => ['type' => 'track', 'medium_no' => $claim['asserted_medium_no'], 'position' => $claim['asserted_position']],
+                            default => throw new DomainException('Unknown relationship assertion.'),
+                        },
+                        default => throw new DomainException('Unknown assertion.'),
+                    };
+                    foreach ($verification->evidence_snapshot as $evidence) {
+                        if ($evidence['stance'] !== 'supports') {
+                            continue;
+                        }
+                        $citations[] = [
+                            'assertion' => $assertion,
+                            'title' => $evidence['source_title'],
+                            'publisher' => $evidence['source_publisher'],
+                            'date' => $evidence['source_date'],
+                        ];
+                    }
+                }
+
+                return ['payload' => $payload, 'citations' => $citations];
             } catch (DomainException) {
                 return null;
             }
@@ -533,7 +594,13 @@ class PublicationService
 
     private function validateDependencies(CatalogRevision $revision, CarbonInterface $at): void
     {
-        foreach ($revision->verifications()->get() as $verification) {
+        $this->validateManifestDependencies($revision->verifications()->get(), $at);
+    }
+
+    /** @param iterable<ClaimVerification> $manifest */
+    private function validateManifestDependencies(iterable $manifest, CarbonInterface $at): void
+    {
+        foreach ($manifest as $verification) {
             if ($verification->credit_id !== null) {
                 $credit = Credit::query()->lockForUpdate()->findOrFail($verification->credit_id);
                 $artist = Artist::query()->lockForUpdate()->findOrFail($credit->artist_id);
