@@ -158,7 +158,6 @@ class PublicCatalog
                     'artists' => 'artist_id',
                     'releases' => 'release_id',
                     'recordings' => 'recording_id',
-                    default => throw ValidationException::withMessages(['type' => 'Invalid entity type.']),
                 };
                 $query = CatalogRevision::query()->whereNotNull($column)->where($column, '>', $after)
                     ->whereRaw('(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?', ['published']);
