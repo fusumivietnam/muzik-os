@@ -5,7 +5,10 @@ import AppearanceTabs from '@/components/appearance-tabs';
 export default function PublicLayout({ children }: { children: ReactNode }) {
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground">
-            <a href="#content" className="sr-only focus:not-sr-only focus:p-3">
+            <a
+                href="#content"
+                className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:p-3 focus:ring-2 focus:ring-ring"
+            >
                 Skip to content
             </a>
             <header className="border-b">
@@ -27,6 +30,7 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
             </header>
             <main
                 id="content"
+                tabIndex={-1}
                 className="mx-auto w-full max-w-5xl flex-1 px-4 py-8"
             >
                 {children}
