@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Catalog\PublicationService;
 use App\Services\Catalog\PublicCatalog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -81,7 +82,20 @@ class PublicDiscoveryTest extends TestCase
             $service->transition($owner, $revision, 'published', 'Synthetic publish', 2);
         }
         $catalog = app(PublicCatalog::class);
-        $first = $catalog->browse('artists', 'Synthetic', null);
+        DB::enableQueryLog();
+        try {
+            $first = $catalog->browse('artists', 'Synthetic', null);
+            $firstCount = count(DB::getQueryLog());
+            DB::flushQueryLog();
+            $single = $catalog->browse('artists', 'Synthetic', $first['next']);
+            $singleCount = count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        $this->assertGreaterThan(0, $singleCount);
+        $this->assertLessThanOrEqual(20 * $singleCount, $firstCount);
+        $this->assertCount(1, $single['items']);
         $this->assertSame(array_slice($ids, 0, 20), array_column($first['items'], 'id'));
         $this->assertNotNull($first['next']);
         $second = $catalog->browse('artists', 'Synthetic', $first['next']);
@@ -112,5 +126,18 @@ class PublicDiscoveryTest extends TestCase
         $this->get($url)->assertNotFound();
         $this->get('/search?q=revocable')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 0));
         $this->get('/artists')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 0));
+    }
+
+    public function test_public_search_rejects_malformed_input_and_limits_requests(): void
+    {
+        $this->getJson('/search?q%5B%5D=synthetic')->assertUnprocessable();
+        $this->getJson('/search?q='.str_repeat('a', 121))->assertUnprocessable();
+        $this->getJson('/search?cursor='.str_repeat('a', 4097))->assertUnprocessable();
+
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.10']);
+        for ($i = 0; $i < 60; $i++) {
+            $this->get('/')->assertOk();
+        }
+        $this->get('/')->assertTooManyRequests();
     }
 }
