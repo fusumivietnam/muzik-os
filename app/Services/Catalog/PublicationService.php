@@ -506,7 +506,7 @@ class PublicationService
             ->all();
         $this->requireRule(count($active) <= 1, 'Ambiguous active publications.');
 
-        return $active;
+        return array_values($active);
     }
 
     /**
