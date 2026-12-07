@@ -16,6 +16,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class MusicProvenanceTest extends TestCase
@@ -169,7 +170,7 @@ class MusicProvenanceTest extends TestCase
         $this->get('/credits')->assertNotFound();
         $this->get('/sources')->assertNotFound();
         $this->get('/evidence')->assertNotFound();
-        $this->get('/recordings')->assertOk()->assertInertia(fn (\Inertia\Testing\AssertableInertia $page) => $page->has('items', 0));
+        $this->get('/recordings')->assertOk()->assertInertia(fn (AssertableInertia $page) => $page->has('items', 0));
         Http::assertNothingSent();
     }
 
