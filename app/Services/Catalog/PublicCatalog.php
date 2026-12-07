@@ -24,6 +24,24 @@ class PublicCatalog
             if ($row === null) {
                 return null;
             }
+            foreach (['billing', 'credits'] as $section) {
+                foreach ($row[$section] as &$entry) {
+                    $artist = $this->read('artists', $entry['artist_id']);
+                    if ($artist === null) {
+                        return null;
+                    }
+                    $entry['name'] = $artist['fields']['display_name'];
+                }
+                unset($entry);
+            }
+            foreach ($row['tracks'] as &$track) {
+                $recording = $this->read('recordings', $track['recording_id']);
+                if ($recording === null) {
+                    return null;
+                }
+                $track['name'] = $recording['fields']['title'];
+            }
+            unset($track);
             $row['related'] = $this->related($type, $id);
 
             return $row;
@@ -57,6 +75,12 @@ class PublicCatalog
                 $examined++;
                 $row = $this->read($kind, (int) $candidate);
                 if ($row === null) {
+                    continue;
+                }
+                $matches = $type === 'artists'
+                    ? in_array($id, array_column($row['billing'], 'artist_id'), true) || in_array($id, array_column($row['credits'], 'artist_id'), true)
+                    : in_array($id, array_column($row['tracks'], 'recording_id'), true);
+                if (! $matches) {
                     continue;
                 }
                 $items[] = ['type' => $kind, 'id' => $row['id'], 'name' => $row['fields']['title']];
