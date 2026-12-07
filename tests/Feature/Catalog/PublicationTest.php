@@ -23,6 +23,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PublicationTest extends TestCase
@@ -244,6 +245,19 @@ class PublicationTest extends TestCase
         $this->publish($owner, $revision);
         $projection = $this->service()->eligibleProjection($recording);
         $this->assertSame($artist->id, $projection['credits'][0]['artist_id']);
+        $this->get('/recordings/'.$recording->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('record.credits', 1)
+            ->where('record.credits.0.artist_id', $artist->id)
+            ->where('record.credits.0.name', 'Synthetic replacement')
+            ->where('record.credits.0.role', $credit->creditRole()->firstOrFail()->code)
+            ->missing('record.credits.0.credit_id')
+            ->has('record.billing', 0)
+            ->has('record.tracks', 0)
+            ->has('record.citations', 2));
+        $this->get('/artists/'.$artist->id)->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('record.related', 1)
+            ->where('record.related.0.id', $recording->id)
+            ->where('record.related.0.type', 'recordings'));
         $this->assertArrayNotHasKey('reviewer_id', $projection);
         $this->assertArrayNotHasKey('decision_reference', $projection);
         $this->service()->transition($owner, $second, 'withdrawn', 'Synthetic withdraw', 3);
