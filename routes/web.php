@@ -1,9 +1,15 @@
 <?php
 
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\DiscoveryController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::middleware('throttle:60,1')->group(function () {
+    Route::get('/', [DiscoveryController::class, 'home'])->name('home');
+    Route::get('/search', [DiscoveryController::class, 'search'])->name('discovery.search');
+    Route::get('/{type}', [DiscoveryController::class, 'index'])->whereIn('type', ['artists', 'releases', 'recordings'])->name('discovery.index');
+    Route::get('/{type}/{id}', [DiscoveryController::class, 'show'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('discovery.show');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

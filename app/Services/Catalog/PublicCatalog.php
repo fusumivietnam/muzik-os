@@ -6,8 +6,8 @@ use App\Models\Artist;
 use App\Models\CatalogRevision;
 use App\Models\Recording;
 use App\Models\Release;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Validation\ValidationException;
 
 class PublicCatalog
@@ -19,7 +19,54 @@ class PublicCatalog
     /** @return array<string, mixed>|null */
     public function detail(string $type, int $id): ?array
     {
-        return CatalogTransaction::run(fn () => $this->read($type, $id));
+        return CatalogTransaction::run(function () use ($type, $id) {
+            $row = $this->read($type, $id);
+            if ($row === null) {
+                return null;
+            }
+            $row['related'] = $this->related($type, $id);
+
+            return $row;
+        });
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function related(string $type, int $id): array
+    {
+        $kinds = match ($type) {
+            'artists' => ['releases', 'recordings'],
+            'recordings' => ['releases'],
+            default => [],
+        };
+        $items = [];
+        $examined = 0;
+        foreach ($kinds as $kind) {
+            $column = $kind === 'releases' ? 'release_id' : 'recording_id';
+            $query = CatalogRevision::query()->whereNotNull($column)
+                ->whereRaw("(select action from catalog_revision_events where revision_id = catalog_revisions.id order by sequence desc limit 1) = ?", ['published']);
+            if ($type === 'artists') {
+                $query->where(function ($query) use ($id) {
+                    $match = json_encode([['artist_id' => $id]], JSON_THROW_ON_ERROR);
+                    $query->whereRaw("payload->'billing' @> cast(? as jsonb)", [$match])
+                        ->orWhereRaw("payload->'credits' @> cast(? as jsonb)", [$match]);
+                });
+            } else {
+                $query->whereRaw("payload->'tracks' @> cast(? as jsonb)", [json_encode([['recording_id' => $id]], JSON_THROW_ON_ERROR)]);
+            }
+            foreach ($query->select($column)->distinct()->orderBy($column)->limit(100 - $examined)->pluck($column) as $candidate) {
+                $examined++;
+                $row = $this->read($kind, (int) $candidate);
+                if ($row === null) {
+                    continue;
+                }
+                $items[] = ['type' => $kind, 'id' => $row['id'], 'name' => $row['fields']['title']];
+                if (count($items) === 20 || $examined === 100) {
+                    return $items;
+                }
+            }
+        }
+
+        return $items;
     }
 
     /** @return array<string, mixed>|null */
