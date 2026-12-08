@@ -140,19 +140,15 @@ jobs:
           php artisan key:generate
           php artisan config:clear
 
-      - name: Frontend static checks
+      - name: PHP formatting check
+        id: php_format
+        if: ${{ steps.scope.outputs.full == 'true' }}
+        run: composer lint:check
+
+      - name: Frontend lint and formatting check
         id: frontend_static
         if: ${{ steps.scope.outputs.full == 'true' }}
-        run: |
-          npm run check
-          npm run types:check
-
-      - name: PHP static checks
-        id: php_static
-        if: ${{ steps.scope.outputs.full == 'true' }}
-        run: |
-          composer lint:check
-          composer types:check
+        run: npm run check
 
       - name: Prepare test application
         id: migrate
@@ -163,6 +159,16 @@ jobs:
         id: build
         if: ${{ steps.scope.outputs.full == 'true' }}
         run: npm run build
+
+      - name: TypeScript check after Wayfinder generation
+        id: frontend_types
+        if: ${{ steps.scope.outputs.full == 'true' }}
+        run: npm run types:check
+
+      - name: PHP static analysis
+        id: php_static
+        if: ${{ steps.scope.outputs.full == 'true' }}
+        run: composer types:check
 
       - name: Run full backend regression
         id: regression
@@ -177,7 +183,7 @@ jobs:
           git restore --worktree -- resources/js .devcontainer tests/Browser playwright.config.mjs
 
       - name: Deterministic PHP formatter diagnostic
-        if: ${{ failure() && steps.php_static.outcome == 'failure' }}
+        if: ${{ failure() && steps.php_format.outcome == 'failure' }}
         run: |
           composer lint || true
           git --no-pager diff --no-ext-diff -- '*.php'
@@ -250,6 +256,8 @@ jobs:
           PATCH: ${{ steps.patch.outcome }}
           ENVIRONMENT: ${{ steps.environment.outcome }}
           FRONTEND_STATIC: ${{ steps.frontend_static.outcome }}
+          PHP_FORMAT: ${{ steps.php_format.outcome }}
+          FRONTEND_TYPES: ${{ steps.frontend_types.outcome }}
           PHP_STATIC: ${{ steps.php_static.outcome }}
           CHROMIUM_CACHE: ${{ steps.chromium_cache.outcome }}
           CHROMIUM_CACHE_HIT: ${{ steps.chromium_cache.outputs.cache-hit }}
@@ -266,7 +274,7 @@ jobs:
             printf 'Verification scope: %s; Chromium cache hit: %s\n\n' "$SCOPE" "${CHROMIUM_CACHE_HIT:-not applicable}"
             echo '| Step | Outcome |'
             echo '| --- | --- |'
-            for step in CHECKOUT PATCH LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL ENVIRONMENT FRONTEND_STATIC PHP_STATIC MIGRATE BUILD REGRESSION CHROMIUM_CACHE CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
+            for step in CHECKOUT PATCH LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL ENVIRONMENT PHP_FORMAT FRONTEND_STATIC MIGRATE BUILD FRONTEND_TYPES PHP_STATIC REGRESSION CHROMIUM_CACHE CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
               printf '| %s | %s |\n' "$step" "${!step:-not run}"
             done
             echo
