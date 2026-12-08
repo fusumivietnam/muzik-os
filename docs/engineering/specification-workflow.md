@@ -16,6 +16,10 @@ Use the [Specification Index](../specification-index.md) to discover canonical s
 
 Suggested issue sections: Feature ID / outcome; canonical requirements; in/out scope; plan and risks; acceptance checklist; analyze findings; review evidence and open gates. Small fixes can use a short outcome, affected contract, acceptance test and PR link instead of separate spec/plan/tasks files.
 
+## Decision records and handoff
+
+For a material decision, record context, constraints, considered alternatives, selected option, owner approval reference, consequences, verification and rollback in the relevant canonical specification or existing decision record. Do not introduce a parallel ADR registry when the durable decision already has an authoritative home. Issue and PR comments provide approval and execution evidence, not duplicate normative requirements. Supersede obsolete decisions explicitly and link replacements. For a handoff, identify the live Issue/PR, current branch/head/base SHA, last verified run and unresolved gates; the next session revalidates live state before acting.
+
 ## Analyze and converge checklist
 
 - Every material requirement has a test or explicit human/operational verification gate.

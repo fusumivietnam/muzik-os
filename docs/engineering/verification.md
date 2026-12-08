@@ -22,17 +22,27 @@ Run these existing scripts with the approved locked runtime when available:
 - composer lint:check
 - composer types:check
 - npm run build
-- php artisan test tests/Feature/Catalog for catalog changes
-- composer ci:check for integrated regression
+- php artisan test tests/Feature/Catalog for targeted development when available
+- composer ci:check for integrated regression locally; CI runs its equivalent static checks and full backend suite once, without a duplicate catalog suite
 
 Use existing npm ci and Composer locked installation. Do not install new tools or dependencies for convenience. Before push, check the exact diff and run applicable preflight when runtime is available. With GitHub-native-only access, disclose preflight unavailable and use CI on the approved branch; commit is not verification. Do not claim local execution.
 
 ## Failure handling
 
-Read exact-SHA failing step and bounded relevant logs. For formatter failure use the actual locked formatter output: the existing read-only CI workflow runs the upstream check:fix command after regression failure, prints the resources/js diff, then restores those source paths in the disposable checkout. The original regression failure remains a failure. The diagnostic is not permission to automatically accept lint fixes; inspect each hunk and apply only intended changes. Never guess formatting or blindly retry unchanged failures. If the diagnostic is insufficient, report the missing evidence and use a bounded authorized diagnostic rather than inventing a correction.
+Read exact-SHA failing step and bounded relevant logs. For formatter failure use the actual locked formatter output: the existing read-only CI workflow runs the locked formatter after its static gate fails, prints source diffs and restores tracked paths in the disposable checkout. The original regression failure remains a failure. The diagnostic is not permission to automatically accept lint fixes; inspect each hunk and apply only intended changes. Never guess formatting or blindly retry unchanged failures. If the diagnostic is insufficient, report the missing evidence and use a bounded authorized diagnostic rather than inventing a correction.
 
 Static-analysis errors require actual source/type contracts and diagnostic. Failing data tests require the actual constraint and fixture/validation shape. Do not weaken constraints, skip checks, suppress errors or overwrite baselines to obtain green CI. No secrets or real data in diagnostic logs.
 
 ## Review gate
 
 Report exact commit/PR, changed paths, checks performed and outcomes, checks not executed, remaining blockers and decisions. Integrated CI green is Verified only for observed checks; human acceptance remains separate. No deployment, preview, merge, source rights or real data ingestion is authorized by this protocol.
+
+## Incremental CI and recovery
+
+The single CI workflow classifies the entire PR diff against its base, not just the last commit. Only a nonempty Markdown-only diff on a draft PR may skip runtime checks. Unknown paths, workflow changes, ready PRs, main pushes and manual runs require full checks. Record actual checkout SHA, scope, skipped steps and cache hit; a documentation-only pass is not full verification. Before acceptance require full regression at the current PR head and verify main after merge. Manual dispatch becomes available when the workflow is present on the default branch; connector access may not support dispatch. Never create empty commits or rerun another SHA as evidence. Preserve existing download caches; Chromium binary cache is an experiment keyed by runner platform and lockfile, with locked install and OS dependencies still enforced. Measure restore/install duration before retaining it. No cached test results or persistent database cache.
+
+## Learning loop
+
+Detect → diagnose → correct → verify → learn → prevent. Record material repeated failure classes and exact evidence in the Issue/PR, then improve the relevant executable test or skill. Prefer one atomic commit per coherent change, inspect exact readback, and use locked runtime diagnostics rather than guessing. PHPStan list types require sequential keys; use explicit normalization where necessary. Avoid JavaScript replacement-string interpolation for source patches; use literal callbacks and unique anchors. Missing CI evidence blocks verification, not unrelated approved analysis or recovery work; owner authorization is required for any dependency exception. Never conflate merge with verification.
+
+CI dependency ordering: run PHP formatting and frontend lint/format first. The locked Vite build generates Wayfinder actions/routes (`formVariants: true`); run TypeScript checking after this prerequisite. Keep PHPStan after application preparation/build until its independence is verified. CI #152 exposed missing generated types when checks were moved before build; do not suppress TS2307 or commit generated files to fix ordering.

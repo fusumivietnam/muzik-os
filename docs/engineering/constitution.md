@@ -1,6 +1,6 @@
 # Delivery constitution
 
-Owner-approved direction: Spec Kit-aligned GitHub-native engineering (Issue #13). This constitution is a proposed repository standard until its PR is accepted. [AGENTS.md](../../AGENTS.md) governs operating authority; [verification protocol](verification.md) governs executable evidence.
+Owner-approved direction: Spec Kit-aligned GitHub-native engineering (Issue #13). This constitution was integrated through PR #14; subsequent changes require the same approved delivery process. [AGENTS.md](../../AGENTS.md) governs operating authority; [verification protocol](verification.md) governs executable evidence.
 
 ## Principles
 

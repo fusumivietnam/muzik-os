@@ -12,6 +12,7 @@ Stable feature IDs are navigation keys, not a second backlog or status store. Ca
 | PUB-AUTH | [Publication & authorization schema](content/publication-authorization-schema.md) | [Issue #9](https://github.com/fusumivietnam/muzik-os/issues/9), [PR #10](https://github.com/fusumivietnam/muzik-os/pull/10) |
 | CAT-ADM | [Catalog Administration & Relationship Provenance](content/catalog-administration-schema.md) — ADM-01–08 | [Issue #11](https://github.com/fusumivietnam/muzik-os/issues/11), [PR #12](https://github.com/fusumivietnam/muzik-os/pull/12) |
 | WEB-DISCOVERY | [Approved public discovery contract and WEB-01–10](https://github.com/fusumivietnam/muzik-os/issues/16) | [Issue #16](https://github.com/fusumivietnam/muzik-os/issues/16) |
+| ENG-STANDARD | [Project Skills](engineering/skills.md), [verification protocol](engineering/verification.md) | [Issue #17](https://github.com/fusumivietnam/muzik-os/issues/17) |
 | DESIGN | [Approved integrated design direction](content/design.md) | Scope/design approval is recorded in the relevant feature Issue and PR |
 | DELIVERY | [Product-first recovery plan](content/recovery.md) | [R0 Issue #1](https://github.com/fusumivietnam/muzik-os/issues/1) |
 | ENG-DELIVERY | [Constitution](engineering/constitution.md), [Specification workflow](engineering/specification-workflow.md), [verification protocol](engineering/verification.md) | [Issue #13](https://github.com/fusumivietnam/muzik-os/issues/13), [PR #14](https://github.com/fusumivietnam/muzik-os/pull/14) |
