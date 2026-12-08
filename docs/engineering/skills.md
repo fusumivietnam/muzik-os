@@ -7,19 +7,19 @@ Repository-native, manually discovered guidance for ChatGPT Web/GitHub delivery.
 - [Laravel-native implementation](../../.agents/skills/laravel-engineering/SKILL.md)
 - [Evidence-first quality assurance](../../.agents/skills/quality-assurance/SKILL.md)
 
-## ENG-STANDARD gap analysis
+## ENG-STANDARD gap analysis (pre-change baseline)
 
 | Area | Existing / gap | Resolution |
 | --- | --- | --- |
 | Authority and Spec Kit alignment | Existing | Reuse constitution, workflow and specification index |
 | Project Skills | Missing | Four concise manually discoverable skills |
 | Context and handoff | Partial | Issue/PR exact-SHA evidence, no duplicate status store |
-| Decisions | Partial | Use existing ADR records and Issues for approved material decisions; no parallel registry |
+| Decisions | Partial | Canonical decision-record and handoff convention in [specification workflow](specification-workflow.md); no parallel registry |
 | Documentation | Partial | Reconcile stale README and constitution status |
 | CI concurrency and locked downloads | Existing | Retain |
-| Static checks and duplicate tests | Partial | Move static gates before migration/build; full suite once |
+| Static checks and duplicate tests | Partial | Early formatting gates; generated-code-dependent checks after build; full suite once |
 | Change filtering and manual recovery | Missing | Conservative draft Markdown-only filtering; full ready/main/manual |
 | Browser caching | Missing | Locked Chromium cache experiment; measure before retaining |
-| Runtime verification | Blocked | Main CI missing after #18; new exact-head full regression required |
+| Runtime verification | Partial | Exact-head full regression and post-merge main evidence required; see Issue/PR for live evidence |
 
 No application, database, permissions, dependencies or publication change is authorized by this standard.

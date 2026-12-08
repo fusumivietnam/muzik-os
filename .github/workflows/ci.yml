@@ -51,30 +51,17 @@ jobs:
           fetch-depth: 0
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
+      - name: Verify change classifier
+        id: classifier_test
+        run: bash .github/scripts/test-ci-scope.sh
+
       - name: Classify verification scope
         id: scope
         env:
           EVENT: ${{ github.event_name }}
           DRAFT: ${{ github.event.pull_request.draft }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          full=true
-          reason=full-required
-          if [[ "$EVENT" == pull_request && "$DRAFT" == true && -n "$BASE_SHA" ]]; then
-            changed=$(mktemp)
-            if git diff --name-only --no-renames -z "$BASE_SHA" HEAD > "$changed" && [[ -s "$changed" ]]; then
-              full=false
-              reason=draft-markdown-only
-              while IFS= read -r -d '' path; do
-                case "$path" in
-                  README.md|AGENTS.md|docs/*.md|.agents/skills/*.md) ;;
-                  *) full=true; reason=non-documentation-change; break ;;
-                esac
-              done < "$changed"
-            fi
-            rm -f "$changed"
-          fi
-          printf 'full=%s\nreason=%s\n' "$full" "$reason" >> "$GITHUB_OUTPUT"
+        run: bash .github/scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
 
       - name: Check patch whitespace
         id: patch
@@ -253,6 +240,7 @@ jobs:
           MIGRATE: ${{ steps.migrate.outcome }}
           BUILD: ${{ steps.build.outcome }}
           SCOPE: ${{ steps.scope.outputs.reason }}
+          CLASSIFIER_TEST: ${{ steps.classifier_test.outcome }}
           PATCH: ${{ steps.patch.outcome }}
           ENVIRONMENT: ${{ steps.environment.outcome }}
           FRONTEND_STATIC: ${{ steps.frontend_static.outcome }}
@@ -274,7 +262,7 @@ jobs:
             printf 'Verification scope: %s; Chromium cache hit: %s\n\n' "$SCOPE" "${CHROMIUM_CACHE_HIT:-not applicable}"
             echo '| Step | Outcome |'
             echo '| --- | --- |'
-            for step in CHECKOUT PATCH LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL ENVIRONMENT PHP_FORMAT FRONTEND_STATIC MIGRATE BUILD FRONTEND_TYPES PHP_STATIC REGRESSION CHROMIUM_CACHE CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
+            for step in CHECKOUT CLASSIFIER_TEST PATCH LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL ENVIRONMENT PHP_FORMAT FRONTEND_STATIC MIGRATE BUILD FRONTEND_TYPES PHP_STATIC REGRESSION CHROMIUM_CACHE CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
               printf '| %s | %s |\n' "$step" "${!step:-not run}"
             done
             echo
