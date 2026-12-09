@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import AppearanceTabs from '@/components/appearance-tabs';
+import { SelectedRecordingPanel } from './listening-panel';
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
     return (
@@ -34,6 +35,9 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
                 className="mx-auto w-full max-w-5xl flex-1 px-4 py-8"
             >
                 {children}
+                <div className="mt-6">
+                    <SelectedRecordingPanel />
+                </div>
             </main>
             <footer className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
                 Muzik OS

@@ -67,6 +67,17 @@ function choices(type: string): Choice[] {
     const result: Choice[] = [
         metadataChoice('title', 'Title'),
         {
+            name: 'listening_links',
+            label: 'Listening link assertion',
+            command: 'metadata-claim',
+            fixed: { field: 'listening_links' },
+            fields: [
+                { name: 'provider', label: 'Approved provider code' },
+                { name: 'provider_target_id', label: 'Provider target ID' },
+                { name: 'url', label: 'Canonical HTTPS URL' },
+            ],
+        },
+        {
             name: 'billing',
             label: 'Billing assertion',
             command: 'relationship-claim',
@@ -162,6 +173,11 @@ function ClaimForm({
                             month: month || null,
                             day: day || null,
                         },
+                    }));
+                } else if (choice.name === 'listening_links') {
+                    form.transform(({ provider, provider_target_id, url, ...data }) => ({
+                        ...data,
+                        value: [{ provider, provider_target_id, url }],
                     }));
                 }
                 form.post(base + choice.command);

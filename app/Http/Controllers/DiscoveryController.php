@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\Catalog\PublicCatalog;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -37,6 +38,14 @@ class DiscoveryController extends Controller
             : $catalog->browse($type, $term, $input['cursor'] ?? null);
 
         return Inertia::render('discovery/index', ['kind' => $type ?? 'search', 'query' => $term] + $result);
+    }
+
+    public function listening(PublicCatalog $catalog, string $type, string $id): JsonResponse
+    {
+        $key = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $record = $key === false ? null : $catalog->listening($type, $key);
+
+        return response()->json($record ?? ['message' => 'Not found.'], $record === null ? 404 : 200, ['Cache-Control' => 'no-store']);
     }
 
     public function show(PublicCatalog $catalog, string $type, string $id): Response
