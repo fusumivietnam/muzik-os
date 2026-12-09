@@ -71,11 +71,7 @@ function choices(type: string): Choice[] {
             label: 'Listening link assertion',
             command: 'metadata-claim',
             fixed: { field: 'listening_links' },
-            fields: [
-                { name: 'provider', label: 'Approved provider code' },
-                { name: 'provider_target_id', label: 'Provider target ID' },
-                { name: 'url', label: 'Canonical HTTPS URL' },
-            ],
+            fields: [],
         },
         {
             name: 'billing',
@@ -174,11 +170,6 @@ function ClaimForm({
                             day: day || null,
                         },
                     }));
-                } else if (choice.name === 'listening_links') {
-                    form.transform(({ provider, provider_target_id, url, ...data }) => ({
-                        ...data,
-                        value: [{ provider, provider_target_id, url }],
-                    }));
                 }
                 form.post(base + choice.command);
             }}
@@ -251,6 +242,117 @@ function ClaimForm({
     );
 }
 
+type ListeningEntry = {
+    provider: string;
+    provider_target_id: string;
+    url: string;
+};
+
+function emptyListeningEntry(): ListeningEntry {
+    return { provider: '', provider_target_id: '', url: '' };
+}
+
+function ListeningClaimForm({
+    base,
+    sequence,
+}: Pick<Props, 'base' | 'sequence'>) {
+    const prefix = useId();
+    const form = useForm({
+        expected: sequence,
+        reason: '',
+        field: 'listening_links',
+        value: [emptyListeningEntry()],
+    });
+    const fields = [
+        { name: 'provider', label: 'Approved provider code', limit: 32 },
+        { name: 'provider_target_id', label: 'Provider target ID', limit: 128 },
+        { name: 'url', label: 'Canonical HTTPS URL', limit: 512 },
+    ] as const;
+
+    return (
+        <form
+            className="grid gap-3"
+            onSubmit={(event) => {
+                event.preventDefault();
+                form.post(base + 'metadata-claim');
+            }}
+        >
+            <p className="text-sm text-muted-foreground">
+                Only approved providers are accepted. Evidence must support
+                every destination in this assertion.
+            </p>
+            {form.data.value.map((entry, index) => (
+                <fieldset key={index} className="grid gap-2 rounded-md border p-3">
+                    <legend>Destination {index + 1}</legend>
+                    {fields.map((field) => (
+                        <div key={field.name} className="grid gap-2">
+                            <Label htmlFor={prefix + index + field.name}>
+                                {field.label}
+                            </Label>
+                            <Input
+                                id={prefix + index + field.name}
+                                required
+                                maxLength={field.limit}
+                                value={entry[field.name]}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'value',
+                                        form.data.value.map((row, position) =>
+                                            position === index
+                                                ? {
+                                                      ...row,
+                                                      [field.name]: event.target.value,
+                                                  }
+                                                : row,
+                                        ),
+                                    )
+                                }
+                            />
+                        </div>
+                    ))}
+                    <Button
+                        type="button"
+                        variant="outline"
+                        disabled={form.data.value.length === 1 || form.processing}
+                        onClick={() =>
+                            form.setData(
+                                'value',
+                                form.data.value.filter((_, position) => position !== index),
+                            )
+                        }
+                    >
+                        Remove destination
+                    </Button>
+                </fieldset>
+            ))}
+            <Button
+                type="button"
+                variant="outline"
+                disabled={form.data.value.length >= 8 || form.processing}
+                onClick={() =>
+                    form.setData('value', [...form.data.value, emptyListeningEntry()])
+                }
+            >
+                Add destination
+            </Button>
+            <Label htmlFor={prefix + 'reason'}>Reason</Label>
+            <Input
+                id={prefix + 'reason'}
+                required
+                maxLength={4000}
+                value={form.data.reason}
+                onChange={(event) => form.setData('reason', event.target.value)}
+            />
+            {Object.entries(form.errors).map(([key, message]) => (
+                <InputError key={key} message={message} />
+            ))}
+            <Button className="w-fit" disabled={form.processing}>
+                Create assertion
+            </Button>
+        </form>
+    );
+}
+
 export default function ClaimCreator({
     base,
     type,
@@ -282,7 +384,9 @@ export default function ClaimCreator({
                     </option>
                 ))}
             </select>
-            {choice && (
+            {choice?.name === 'listening_links' ? (
+                <ListeningClaimForm key={sequence} base={base} sequence={sequence} />
+            ) : choice && (
                 <ClaimForm
                     key={choice.name}
                     base={base}

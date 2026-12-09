@@ -1,4 +1,4 @@
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 
@@ -74,7 +74,11 @@ function ListeningLinks({
             .then(async (response) => {
                 if (response.status === 404) {
                     if (active) {
-                        setResult({ key, data: null, failed: false });
+                        if (kind === 'recordings') {
+                            saveSelection(null);
+                        } else {
+                            setResult({ key, data: null, failed: false });
+                        }
                     }
                     return;
                 }
@@ -82,7 +86,10 @@ function ListeningLinks({
                     throw new Error('Listening request failed');
                 }
                 const data = (await response.json()) as ListeningData;
-                if (active && data.id === id) {
+                if (data.id !== id) {
+                    throw new Error('Unexpected listening identity');
+                }
+                if (active) {
                     setResult({ key, data, failed: false });
                 }
             })
@@ -99,8 +106,12 @@ function ListeningLinks({
 
     useEffect(() => {
         const restore = () => setRetry((value) => value + 1);
+        const remove = router.on('navigate', restore);
         window.addEventListener('pageshow', restore);
-        return () => window.removeEventListener('pageshow', restore);
+        return () => {
+            remove();
+            window.removeEventListener('pageshow', restore);
+        };
     }, []);
 
     const data = current?.data;

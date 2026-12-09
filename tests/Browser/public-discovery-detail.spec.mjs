@@ -71,3 +71,27 @@ test('bounded concurrent guest discovery requests', async ({ request }) => {
     }
     console.log('Concurrent guest smoke elapsed ms:', Date.now() - started);
 });
+
+for (const width of [1440, 390, 320]) {
+    test(`listening selection and invalidation at ${width}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto('/recordings');
+        await page.getByRole('link', { name: 'SYNTHETIC public recording' }).click();
+        await page.getByRole('button', { name: 'Select recording' }).click();
+        const panel = page.getByRole('region', { name: 'Selected recording' });
+        await expect(panel.getByText('No verified listening links available.')).toBeVisible();
+        await page.getByRole('navigation', { name: 'Main navigation' })
+            .getByRole('link', { name: 'Artists' }).click();
+        await expect(panel.getByRole('link', { name: 'SYNTHETIC public recording' })).toBeVisible();
+        await page.goBack();
+        await expect(panel.getByText('No verified listening links available.')).toBeVisible();
+        await page.route('**/recordings/*/listening', (route) =>
+            route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not found."}' }),
+        );
+        await page.getByRole('navigation', { name: 'Main navigation' })
+            .getByRole('link', { name: 'Search' }).click();
+        await expect(panel).toHaveCount(0);
+        expect(await page.evaluate(() => sessionStorage.getItem('muzik.selected-recording'))).toBeNull();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    });
+}

@@ -106,16 +106,21 @@ export default function DiscoveryShow({ record }: { record: RecordData }) {
                     </p>
                 )}
                 {record.tracks.map((track) => (
-                    <p key={`${track.medium_no}-${track.position}`}>
+                    <div
+                        key={`${track.medium_no}-${track.position}`}
+                        className="flex flex-wrap items-center gap-2"
+                    >
+                        <p>
                         {track.medium_no}.{track.position} ·{' '}
                         <Link
                             className="underline"
                             href={`/recordings/${track.recording_id}`}
                         >
                             {track.display_title ?? track.name}
-                        </Link>{' '}
+                        </Link>
+                        </p>
                         <SelectRecording id={track.recording_id} />
-                    </p>
+                    </div>
                 ))}
             </section>
             <section className="mb-8 space-y-2" aria-labelledby="credits">
