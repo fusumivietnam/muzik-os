@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Catalog\CatalogMutationService;
 use App\Services\Catalog\ListeningLinkPolicy;
 use App\Services\Catalog\PublicationService;
+use App\Services\Catalog\PublicCatalog;
 use DomainException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +134,20 @@ class ListeningTest extends TestCase
         $this->getJson($endpoint)->assertOk()->assertJsonPath('links.0.url', $url)
             ->assertJsonMissingPath('links.0.provider_target_id')->assertJsonCount(1, 'links');
         $this->get('/recordings/'.$recording->id)->assertOk()->assertDontSee($url);
+        $catalog = app(PublicCatalog::class);
+        DB::enableQueryLog();
+        try {
+            $dto = $catalog->listening('recordings', $recording->id);
+            $count = count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        fwrite(STDERR, sprintf("Listening query count (3 assertions, 1 billed artist, no related release): %d\n", $count));
+        $this->assertNotNull($dto);
+        $this->assertCount(1, $dto['links']);
+        $this->assertLessThanOrEqual(100, $count);
+        $this->assertGreaterThan(0, $count);
         config(['catalog.synthetic_listening' => false]);
         $this->getJson($endpoint)->assertNotFound();
         config(['catalog.synthetic_listening' => true]);

@@ -203,9 +203,11 @@ function ListeningLinks({
 
 export function SelectedRecordingPanel() {
     const [id, setId] = useState(storedSelection);
+    const [selectionVersion, setSelectionVersion] = useState(0);
     useEffect(() => {
         const update = (event: Event) => {
             setId((event as CustomEvent<number | null>).detail);
+            setSelectionVersion((value) => value + 1);
         };
         window.addEventListener('muzik:selection', update);
         return () => window.removeEventListener('muzik:selection', update);
@@ -213,7 +215,7 @@ export function SelectedRecordingPanel() {
 
     return id === null ? null : (
         <ListeningLinks
-            key={id}
+            key={`${id}:${selectionVersion}`}
             kind="recordings"
             id={id}
             clear={() => saveSelection(null)}
