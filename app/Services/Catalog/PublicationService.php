@@ -166,7 +166,7 @@ class PublicationService
             $actor = $this->actor($user, 'catalog.rights');
             $source = Source::query()->lockForUpdate()->findOrFail($source->id);
             $at = now();
-            $this->requireRule(in_array($scope, ['reference_metadata', 'factual_extraction', 'quotation', 'artwork'], true), 'Invalid rights scope.');
+            $this->requireRule(in_array($scope, ['reference_metadata', 'factual_extraction', 'quotation', 'artwork', 'external_link'], true), 'Invalid rights scope.');
             $this->requireRule(in_array($decision, ['allowed', 'denied'], true), 'Invalid rights decision.');
             $this->requireRule(trim($reference) !== '' && mb_strlen($reference) <= 4000, 'A bounded decision reference is required.');
             $this->requireRule($validUntil === null || $validUntil->gt($at), 'Invalid expiry.');
@@ -199,6 +199,7 @@ class PublicationService
             : ['schema' => 1, 'type' => 'metadata', 'id' => $claim->id, 'artist_id' => $claim->artist_id,
                 'release_id' => $claim->release_id, 'recording_id' => $claim->recording_id,
                 'field' => $claim->field, 'value' => $claim->asserted_value]);
+        $listening = $this->isListening($claim);
         $evidence = [];
         $sources = [];
         $rights = [];
@@ -208,6 +209,9 @@ class PublicationService
                 'reference_right_id' => $this->allowance($source, 'reference_metadata', $at),
                 'extraction_right_id' => $this->allowance($source, 'factual_extraction', $at),
             ];
+            if ($listening && ! array_key_exists('external_right_id', $rights[$source->id])) {
+                $rights[$source->id]['external_right_id'] = $this->allowance($source, 'external_link', $at);
+            }
             $evidence[] = [
                 'id' => $row->id, 'stance' => $row->stance, 'locator' => $row->locator,
                 'observed_on' => $row->observed_on?->toDateString(),
@@ -217,10 +221,32 @@ class PublicationService
                 'source_uri' => $source->reference_uri, 'source_date' => $source->reference_date?->toDateString(),
                 'reference_right_id' => $rights[$source->id]['reference_right_id'],
                 'extraction_right_id' => $rights[$source->id]['extraction_right_id'],
-            ];
+            ] + ($listening ? ['external_right_id' => $rights[$source->id]['external_right_id']] : []);
         }
 
         return ['claim' => $value, 'evidence' => $evidence];
+    }
+
+    private function isListening(Credit|MetadataClaim|RelationshipClaim $claim): bool
+    {
+        return $claim instanceof MetadataClaim && $claim->field === 'listening_links';
+    }
+
+    private function listeningPolicyValid(Credit|MetadataClaim|RelationshipClaim $claim): bool
+    {
+        if (! $claim instanceof MetadataClaim || $claim->field !== 'listening_links') {
+            return true;
+        }
+        $entity = $claim->recording_id !== null
+            ? Recording::query()->findOrFail($claim->recording_id)
+            : Release::query()->findOrFail($claim->release_id ?? throw new DomainException('Missing listening target.'));
+        try {
+            $normalized = app(ListeningLinkPolicy::class)->normalize($entity, $claim->asserted_value);
+
+            return $this->same($normalized, $claim->asserted_value);
+        } catch (DomainException) {
+            return false;
+        }
     }
 
     /** @return array<string, mixed> */
@@ -244,9 +270,10 @@ class PublicationService
             $at = now();
             $snapshot = $this->snapshot($claim, $at);
             $latest = $claim->verifications()->orderByDesc('id')->first();
-            $rightsReady = $snapshot['evidence'] !== [];
+            $rightsReady = $snapshot['evidence'] !== [] && $this->listeningPolicyValid($claim);
             foreach ($snapshot['evidence'] as $row) {
-                if ($row['reference_right_id'] === null || $row['extraction_right_id'] === null) {
+                if ($row['reference_right_id'] === null || $row['extraction_right_id'] === null
+                    || ($this->isListening($claim) && ($row['external_right_id'] ?? null) === null)) {
                     $rightsReady = false;
                 }
             }
@@ -277,6 +304,14 @@ class PublicationService
             $this->requireRule(in_array($decision, ['accepted', 'rejected'], true), 'Invalid verification decision.');
             $this->requireRule($decision !== 'accepted' || $claim->evidenceSummary() === 'supported', 'Claim is not supported without dispute.');
 
+            if ($decision === 'accepted' && $this->isListening($claim)) {
+                $this->requireRule($this->listeningPolicyValid($claim), 'Unapproved listening destination.');
+                foreach ($snapshot['evidence'] as $row) {
+                    $this->requireRule($row['reference_right_id'] !== null && $row['extraction_right_id'] !== null
+                        && ($row['external_right_id'] ?? null) !== null, 'Listening rights required.');
+                }
+            }
+
             return ClaimVerification::query()->create([
                 'credit_id' => $claim instanceof Credit ? $claim->id : null,
                 'metadata_claim_id' => $claim instanceof MetadataClaim ? $claim->id : null,
@@ -306,7 +341,7 @@ class PublicationService
     private function matchesCurrentSnapshot(ClaimVerification $verification, Credit|MetadataClaim|RelationshipClaim $claim, CarbonInterface $at, array $snapshot): bool
     {
         if ($verification->decision !== 'accepted' || $verification->decided_at->gt($at)
-            || $claim->evidenceSummary() !== 'supported') {
+            || $claim->evidenceSummary() !== 'supported' || ! $this->listeningPolicyValid($claim)) {
             return false;
         }
         if (! $this->same($snapshot['claim'], $verification->claim_snapshot)
@@ -315,7 +350,8 @@ class PublicationService
             return false;
         }
         foreach ($snapshot['evidence'] as $row) {
-            if ($row['reference_right_id'] === null || $row['extraction_right_id'] === null) {
+            if ($row['reference_right_id'] === null || $row['extraction_right_id'] === null
+                    || ($this->isListening($claim) && ($row['external_right_id'] ?? null) === null)) {
                 return false;
             }
         }
@@ -349,6 +385,7 @@ class PublicationService
                 $this->requireRule($claim->artist_id === $target['artist_id'] && $claim->release_id === $target['release_id']
                     && $claim->recording_id === $target['recording_id'], 'Unrelated metadata claim.');
                 $this->requireRule(! array_key_exists($claim->field, $fields), 'Conflicting field selections.');
+                $this->requireRule(! $this->isListening($claim) || $schema === 2, 'Listening assertions require schema v2.');
                 $fields[$claim->field] = $claim->asserted_value;
             } else {
                 $this->requireRule($entity instanceof Artist === false && $claim->release_id === $target['release_id']
