@@ -77,7 +77,13 @@ class PublicDiscoveryVisualSeeder extends Seeder
             $credit = Credit::factory()->for($artist)->for($recording)->create(['credit_role_id' => $role->id]);
             Evidence::factory()->for($source)->for($credit)->create();
             $creditId = $p->verify($owner, $credit, 'accepted', 'Synthetic review')->id;
-            $publish($p->createDraft($owner, $recording, [$recordingName, $recordingBilling, $creditId], 2));
+            $p->recordRights($owner, $source, 'external_link', 'allowed', 'Synthetic decision', 'Test only');
+            $link = $m->addMetadataClaim($owner, $recording, $m->sequence($recording), 'listening_links', [
+                ['provider' => 'synthetic', 'url' => 'https://example.invalid/recording/visual', 'provider_target_id' => 'visual'],
+            ], 'Synthetic listening assertion');
+            $m->addEvidence($owner, $recording, $m->sequence($recording), $link, $source, 'Exact synthetic destination', 'supports', 'Synthetic evidence');
+            $linkId = $p->verify($owner, $link, 'accepted', 'Synthetic review')->id;
+            $publish($p->createDraft($owner, $recording, [$recordingName, $recordingBilling, $creditId, $linkId], 2));
 
             $releaseName = $verify($release, 'SYNTHETIC public release');
             $m->addBilling($owner, $release, $m->sequence($release), $artist->id, 1, 'Visual fixture');

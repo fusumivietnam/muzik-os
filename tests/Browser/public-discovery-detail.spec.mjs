@@ -79,12 +79,12 @@ for (const width of [1440, 390, 320]) {
         await page.getByRole('link', { name: 'SYNTHETIC public recording' }).click();
         await page.getByRole('button', { name: 'Select recording' }).click();
         const panel = page.getByRole('region', { name: 'Selected recording' });
-        await expect(panel.getByText('No verified listening links available.')).toBeVisible();
+        await expect(panel.getByRole('link', { name: 'Open synthetic destination' })).toHaveAttribute('href', 'https://example.invalid/recording/visual');
         await page.getByRole('navigation', { name: 'Main navigation' })
             .getByRole('link', { name: 'Artists' }).click();
         await expect(panel.getByRole('link', { name: 'SYNTHETIC public recording' })).toBeVisible();
         await page.goBack();
-        await expect(panel.getByText('No verified listening links available.')).toBeVisible();
+        await expect(panel.getByRole('link', { name: 'Open synthetic destination' })).toHaveAttribute('href', 'https://example.invalid/recording/visual');
         await page.route('**/recordings/*/listening', (route) =>
             route.fulfill({ status: 404, contentType: 'application/json', body: '{"message":"Not found."}' }),
         );

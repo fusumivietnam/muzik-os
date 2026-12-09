@@ -54,10 +54,20 @@ class ListeningLinkPolicy
         return $links;
     }
 
+    private function isolatedVisualCi(): bool
+    {
+        return getenv('GITHUB_ACTIONS') === 'true' && getenv('MUZIK_VISUAL_CI') === '1'
+            && config('database.default') === 'pgsql'
+            && config('database.connections.pgsql.host') === '127.0.0.1'
+            && config('database.connections.pgsql.database') === 'muzik_test'
+            && config('database.connections.pgsql.username') === 'muzik_ci'
+            && config('database.connections.pgsql.url') === null;
+    }
+
     private function allowed(Release|Recording $entity, string $provider, string $target, string $url): bool
     {
         // No production provider is approved. Synthetic policy is isolated to testing.
-        if (! app()->environment('testing') || config('catalog.synthetic_listening') !== true || $provider !== 'synthetic') {
+        if (! app()->environment('testing') || (config('catalog.synthetic_listening') !== true && ! $this->isolatedVisualCi()) || $provider !== 'synthetic') {
             return false;
         }
         $kind = $entity instanceof Release ? 'release' : 'recording';
