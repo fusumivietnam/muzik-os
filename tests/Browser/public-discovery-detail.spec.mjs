@@ -188,7 +188,9 @@ test('listening selection and invalidation rejects a late response', async ({
                 new CustomEvent('muzik:selection', { detail: id }),
             );
         }, newId);
-        await expect(selected.getByText('New synthetic selection')).toBeVisible();
+        await expect(
+            selected.getByText('New synthetic selection'),
+        ).toBeVisible();
         const late = page.waitForResponse((response) =>
             response.url().endsWith(`/recordings/${recordingId}/listening`),
         );
@@ -197,8 +199,12 @@ test('listening selection and invalidation rejects a late response', async ({
         await expect(
             selected.getByText('No verified listening links available.'),
         ).toBeVisible();
-        await expect(selected.getByText('Old synthetic selection')).toHaveCount(0);
-        await expect(selected.getByRole('link', { name: 'Open synthetic destination' })).toHaveCount(0);
+        await expect(selected.getByText('Old synthetic selection')).toHaveCount(
+            0,
+        );
+        await expect(
+            selected.getByRole('link', { name: 'Open synthetic destination' }),
+        ).toHaveCount(0);
     } finally {
         release();
     }
@@ -215,7 +221,9 @@ test('listening selection and invalidation rechecks history and retries', async 
         .click();
     await page.getByRole('button', { name: 'Select recording' }).click();
     const panel = page.getByRole('region', { name: 'Selected recording' });
-    const link = panel.getByRole('link', { name: 'Open synthetic destination' });
+    const link = panel.getByRole('link', {
+        name: 'Open synthetic destination',
+    });
     await expect(link).toBeVisible();
     await page
         .getByRole('navigation', { name: 'Main navigation' })
@@ -227,7 +235,9 @@ test('listening selection and invalidation rechecks history and retries', async 
         route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
     );
     await page.goBack();
-    await expect(panel.getByText('Listening availability could not be checked.')).toBeVisible();
+    await expect(
+        panel.getByText('Listening availability could not be checked.'),
+    ).toBeVisible();
     await expect(link).toHaveCount(0);
     await page.unroute(endpoint);
     await panel.getByRole('button', { name: 'Retry' }).click();
