@@ -135,7 +135,7 @@ test('listening selection and invalidation rejects a late response', async ({
     await page.evaluate(() => {
         const original = window.fetch.bind(window);
         window.fetch = (input, init) =>
-            String(input).endsWith('/listening')
+            typeof input === 'string' && input.endsWith('/listening')
                 ? original(input, { ...init, signal: undefined })
                 : original(input, init);
     });
