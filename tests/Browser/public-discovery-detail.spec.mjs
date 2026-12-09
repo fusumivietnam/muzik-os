@@ -226,12 +226,14 @@ test('listening selection and invalidation rechecks history and retries', async 
         .getByRole('navigation', { name: 'Main navigation' })
         .getByRole('link', { name: 'Artists' })
         .click();
+    await expect(page).toHaveURL(/\/artists$/);
     await expect(link).toBeVisible();
     const endpoint = '**/recordings/*/listening';
     await page.route(endpoint, (route) =>
         route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
     );
     await page.goBack();
+    await expect(page).toHaveURL(/\/recordings\/\d+$/);
     await expect(
         panel.getByText('Listening availability could not be checked.'),
     ).toBeVisible();
@@ -243,6 +245,7 @@ test('listening selection and invalidation rechecks history and retries', async 
         .getByRole('navigation', { name: 'Main navigation' })
         .getByRole('link', { name: 'Artists' })
         .click();
+    await expect(page).toHaveURL(/\/artists$/);
     await expect(link).toBeVisible();
     await page.route(endpoint, (route) =>
         route.fulfill({ status: 404, json: { message: 'Not found.' } }),
