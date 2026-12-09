@@ -41,7 +41,7 @@ class ListeningLinkPolicy
             $seen[$key] = true;
             $links[] = ['provider' => $provider, 'url' => $url, 'provider_target_id' => $target];
         }
-        usort($links, fn (array $a, array $b) => [$a['provider'], $a['provider_target_id']] <=> [$b['provider'], $b['provider_target_id']]);
+        usort($links, fn (array $a, array $b) => strcmp($a['provider'], $b['provider']) ?: strcmp($a['provider_target_id'], $b['provider_target_id']));
         // PostgreSQL jsonb text adds whitespace after separators; reserve it explicitly.
         $bytes = 2 + max(0, count($links) - 1) * 2;
         foreach ($links as $link) {

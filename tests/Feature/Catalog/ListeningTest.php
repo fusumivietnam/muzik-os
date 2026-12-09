@@ -5,6 +5,7 @@ namespace Tests\Feature\Catalog;
 use App\Models\Artist;
 use App\Models\CatalogRevision;
 use App\Models\Recording;
+use App\Models\Release;
 use App\Models\Source;
 use App\Models\User;
 use App\Services\Catalog\CatalogMutationService;
@@ -35,7 +36,14 @@ class ListeningTest extends TestCase
         }
         config(['catalog.synthetic_listening' => true]);
         $this->assertSame([$link], $policy->normalize($recording, [$link]));
+        $numeric = array_map(fn ($id) => ['provider' => 'synthetic', 'url' => 'https://example.invalid/recording/'.$id, 'provider_target_id' => $id], ['2', '10', '02']);
+        $this->assertSame(['02', '10', '2'], array_column($policy->normalize($recording, $numeric), 'provider_target_id'));
+        $this->assertSame($policy->normalize($recording, $numeric), $policy->normalize($recording, array_reverse($numeric)));
+        $eight = array_map(fn ($id) => ['provider' => 'synthetic', 'url' => 'https://example.invalid/recording/'.$id, 'provider_target_id' => $id], range('a', 'h'));
+        $this->assertCount(8, $policy->normalize($recording, $eight));
+        $oversized = array_map(fn ($id) => ['provider' => 'synthetic', 'url' => 'https://example.invalid/recording/'.$id, 'provider_target_id' => $id], array_map(fn ($i) => hash('sha512', 'long-target-'.$i), range(1, 8)));
         foreach ([
+            $oversized,
             [],
             [$link, $link],
             array_fill(0, 9, $link),
@@ -44,6 +52,10 @@ class ListeningTest extends TestCase
             [array_replace($link, ['url' => 'https://example.invalid/recording/a?x=1'])],
             [array_replace($link, ['url' => 'https://example.invalid@evil.invalid/recording/a'])],
             [array_replace($link, ['url' => 'http://example.invalid/recording/a'])],
+            [array_replace($link, ['url' => 'https://example.invalid/recording/b'])],
+            [array_replace($link, ['url' => 'https://example.invalid:443/recording/a'])],
+            [array_replace($link, ['url' => 'https://example.invalid/recording/a#x'])],
+            [array_replace($link, ['url' => 'https://example.invalid/recording/%61'])],
             [$link + ['extra' => 'bad']],
         ] as $invalid) {
             try {
@@ -148,12 +160,50 @@ class ListeningTest extends TestCase
         $this->assertCount(1, $dto['links']);
         $this->assertLessThanOrEqual(100, $count);
         $this->assertGreaterThan(0, $count);
+        $release = Release::factory()->create();
+        $releaseTitle = $m->addMetadataClaim($owner, $release, 0, 'title', 'Synthetic related release', 'Test');
+        $m->addEvidence($owner, $release, 1, $releaseTitle, $source, 'Synthetic release title', 'supports', 'Test');
+        $releaseTitleId = $p->verify($owner, $releaseTitle, 'accepted', 'Test')->id;
+        $m->addBilling($owner, $release, 2, $artist->id, 1, 'Test');
+        $releaseBilling = $m->addRelationshipClaim($owner, $release, 3, ['kind' => 'release_billing', 'billed_artist_id' => $artist->id, 'asserted_position' => 1], 'Test');
+        $m->addEvidence($owner, $release, 4, $releaseBilling, $source, 'Synthetic billing', 'supports', 'Test');
+        $releaseBillingId = $p->verify($owner, $releaseBilling, 'accepted', 'Test')->id;
+        $track = $m->saveTrack($owner, $release, 5, null, $recording->id, 1, 1, null, 'Test');
+        $placement = $m->addRelationshipClaim($owner, $release, 6, ['kind' => 'track_placement', 'track_id' => $track->id, 'asserted_recording_id' => $recording->id, 'asserted_medium_no' => 1, 'asserted_position' => 1], 'Test');
+        $m->addEvidence($owner, $release, 7, $placement, $source, 'Synthetic track', 'supports', 'Test');
+        $placementId = $p->verify($owner, $placement, 'accepted', 'Test')->id;
+        $releaseEndpoint = '/releases/'.$release->id.'/listening';
+        $firstRelease = $p->createDraft($owner, $release, [$releaseTitleId, $releaseBillingId, $placementId], 2);
+        $this->publish($p, $owner, $firstRelease);
+        $this->getJson($releaseEndpoint)->assertOk()->assertJsonCount(0, 'links');
+        $releaseUrl = 'https://example.invalid/release/a';
+        $releaseClaim = $m->addMetadataClaim($owner, $release, 8, 'listening_links', [['provider' => 'synthetic', 'url' => $releaseUrl, 'provider_target_id' => 'a']], 'Test');
+        $m->addEvidence($owner, $release, 9, $releaseClaim, $source, 'Exact synthetic release destination', 'supports', 'Test');
+        $releaseLinkId = $p->verify($owner, $releaseClaim, 'accepted', 'Test')->id;
+        $this->publish($p, $owner, $p->createDraft($owner, $release, [$releaseTitleId, $releaseBillingId, $placementId, $releaseLinkId], 2), $firstRelease->id);
+        $this->getJson($releaseEndpoint)->assertOk()->assertJsonPath('links.0.url', $releaseUrl)->assertJsonCount(1, 'links');
+        $this->getJson($endpoint)->assertOk()->assertJsonPath('links.0.url', $url)->assertJsonPath('releases.0.id', $release->id)->assertJsonCount(1, 'links');
+        $this->get('/releases/'.$release->id)->assertOk()->assertDontSee($releaseUrl);
+        DB::enableQueryLog();
+        try {
+            $relatedDto = $catalog->listening('recordings', $recording->id);
+            $relatedCount = count(DB::getQueryLog());
+        } finally {
+            DB::disableQueryLog();
+            DB::flushQueryLog();
+        }
+        fwrite(STDERR, sprintf("Listening query count (one related release): %d\n", $relatedCount));
+        $this->assertNotNull($relatedDto);
+        $this->assertCount(1, $relatedDto['releases']);
+        $this->assertLessThanOrEqual(300, $relatedCount);
         config(['catalog.synthetic_listening' => false]);
         $this->getJson($endpoint)->assertNotFound();
+        $this->getJson($releaseEndpoint)->assertNotFound();
         config(['catalog.synthetic_listening' => true]);
         $p->recordRights($owner, $source, 'external_link', 'denied', 'Synthetic revocation', 'Test only', $right->id);
         $this->getJson($endpoint)->assertNotFound();
         $this->get('/recordings/'.$recording->id)->assertNotFound();
+        $this->getJson($releaseEndpoint)->assertNotFound();
         $replacement = $p->createDraft($owner, $recording, [$titleVerification->id, $billingVerification->id], 2);
         $this->publish($p, $owner, $replacement, $revision->id);
         $this->assertSame('superseded', $revision->events()->reorder('sequence', 'desc')->firstOrFail()->action);
