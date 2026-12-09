@@ -8,7 +8,7 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
-            CREATE FUNCTION catalog_listening_links_shape(value jsonb) RETURNS boolean
+            CREATE OR REPLACE FUNCTION catalog_listening_links_shape(value jsonb) RETURNS boolean
             LANGUAGE plpgsql IMMUTABLE STRICT AS $$
             DECLARE
                 item jsonb;
