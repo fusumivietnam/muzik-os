@@ -131,6 +131,7 @@ test('listening selection and invalidation rejects a late response', async ({
     await page
         .getByRole('link', { name: 'SYNTHETIC public recording' })
         .click();
+    await expect(page).toHaveURL(/\/recordings\/\d+$/);
     const recordingId = Number(page.url().split('/').at(-1));
     await page.evaluate(() => {
         const original = window.fetch.bind(window);
@@ -143,13 +144,9 @@ test('listening selection and invalidation rejects a late response', async ({
     const held = new Promise((resolve) => {
         release = resolve;
     });
-    let started;
-    const pending = new Promise((resolve) => {
-        started = resolve;
-    });
     const oldUrl = `**/recordings/${recordingId}/listening`;
+    const pending = page.waitForRequest(oldUrl);
     await page.route(oldUrl, async (route) => {
-        started();
         await held;
         await route.fulfill({
             json: {
@@ -178,10 +175,10 @@ test('listening selection and invalidation rejects a late response', async ({
             },
         }),
     );
-    await page.getByRole('button', { name: 'Select recording' }).click();
-    await pending;
     const selected = page.getByRole('region', { name: 'Selected recording' });
     try {
+        await page.getByRole('button', { name: 'Select recording' }).click();
+        await pending;
         await page.evaluate((id) => {
             sessionStorage.setItem('muzik.selected-recording', String(id));
             window.dispatchEvent(
@@ -251,6 +248,10 @@ test('listening selection and invalidation rechecks history and retries', async 
         route.fulfill({ status: 404, json: { message: 'Not found.' } }),
     );
     await page.goBack();
+    await expect(page).toHaveURL(/\/recordings\/\d+$/);
+    await expect(
+        page.getByRole('heading', { name: 'SYNTHETIC public recording' }),
+    ).toBeVisible();
     await expect(panel).toHaveCount(0);
     expect(
         await page.evaluate(() =>
