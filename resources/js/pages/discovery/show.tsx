@@ -111,13 +111,13 @@ export default function DiscoveryShow({ record }: { record: RecordData }) {
                         className="flex flex-wrap items-center gap-2"
                     >
                         <p>
-                        {track.medium_no}.{track.position} ·{' '}
-                        <Link
-                            className="underline"
-                            href={`/recordings/${track.recording_id}`}
-                        >
-                            {track.display_title ?? track.name}
-                        </Link>
+                            {track.medium_no}.{track.position} ·{' '}
+                            <Link
+                                className="underline"
+                                href={`/recordings/${track.recording_id}`}
+                            >
+                                {track.display_title ?? track.name}
+                            </Link>
                         </p>
                         <SelectRecording id={track.recording_id} />
                     </div>

@@ -282,7 +282,10 @@ function ListeningClaimForm({
                 every destination in this assertion.
             </p>
             {form.data.value.map((entry, index) => (
-                <fieldset key={index} className="grid gap-2 rounded-md border p-3">
+                <fieldset
+                    key={index}
+                    className="grid gap-2 rounded-md border p-3"
+                >
                     <legend>Destination {index + 1}</legend>
                     {fields.map((field) => (
                         <div key={field.name} className="grid gap-2">
@@ -301,7 +304,8 @@ function ListeningClaimForm({
                                             position === index
                                                 ? {
                                                       ...row,
-                                                      [field.name]: event.target.value,
+                                                      [field.name]:
+                                                          event.target.value,
                                                   }
                                                 : row,
                                         ),
@@ -313,11 +317,15 @@ function ListeningClaimForm({
                     <Button
                         type="button"
                         variant="outline"
-                        disabled={form.data.value.length === 1 || form.processing}
+                        disabled={
+                            form.data.value.length === 1 || form.processing
+                        }
                         onClick={() =>
                             form.setData(
                                 'value',
-                                form.data.value.filter((_, position) => position !== index),
+                                form.data.value.filter(
+                                    (_, position) => position !== index,
+                                ),
                             )
                         }
                     >
@@ -330,7 +338,10 @@ function ListeningClaimForm({
                 variant="outline"
                 disabled={form.data.value.length >= 8 || form.processing}
                 onClick={() =>
-                    form.setData('value', [...form.data.value, emptyListeningEntry()])
+                    form.setData('value', [
+                        ...form.data.value,
+                        emptyListeningEntry(),
+                    ])
                 }
             >
                 Add destination
@@ -385,15 +396,21 @@ export default function ClaimCreator({
                 ))}
             </select>
             {choice?.name === 'listening_links' ? (
-                <ListeningClaimForm key={sequence} base={base} sequence={sequence} />
-            ) : choice && (
-                <ClaimForm
-                    key={choice.name}
+                <ListeningClaimForm
+                    key={sequence}
                     base={base}
                     sequence={sequence}
-                    creditRoles={creditRoles}
-                    choice={choice}
                 />
+            ) : (
+                choice && (
+                    <ClaimForm
+                        key={choice.name}
+                        base={base}
+                        sequence={sequence}
+                        creditRoles={creditRoles}
+                        choice={choice}
+                    />
+                )
             )}
         </section>
     );
