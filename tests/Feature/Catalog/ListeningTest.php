@@ -140,14 +140,15 @@ class ListeningTest extends TestCase
         $this->getJson($endpoint)->assertNotFound();
         $this->get('/recordings/'.$recording->id)->assertNotFound();
         $replacement = $p->createDraft($owner, $recording, [$titleVerification->id, $billingVerification->id], 2);
-        $this->publish($p, $owner, $replacement);
+        $this->publish($p, $owner, $replacement, $revision->id);
+        $this->assertSame('superseded', $revision->events()->reorder('sequence', 'desc')->firstOrFail()->action);
         $this->getJson($endpoint)->assertOk()->assertJsonCount(0, 'links');
     }
 
-    private function publish(PublicationService $p, User $owner, CatalogRevision $revision): void
+    private function publish(PublicationService $p, User $owner, CatalogRevision $revision, ?int $active = null): void
     {
         $p->transition($owner, $revision, 'submitted', 'Test', 0);
         $p->transition($owner, $revision, 'accepted', 'Test', 1);
-        $p->transition($owner, $revision, 'published', 'Test', 2);
+        $p->transition($owner, $revision, 'published', 'Test', 2, $active);
     }
 }
