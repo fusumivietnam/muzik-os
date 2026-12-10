@@ -19,11 +19,15 @@ for (const width of [1440, 390, 320]) {
                 .getByRole('link', { name: 'SYNTHETIC public recording' })
                 .click();
             await expect(page).toHaveURL(/\/recordings\/\d+$/);
-            const select = page.getByRole('button', { name: 'Select recording' });
+            const select = page.getByRole('button', {
+                name: 'Select recording',
+            });
             await select.focus();
             await expect(select).toBeFocused();
             await page.keyboard.press('Enter');
-            const panel = page.getByRole('region', { name: 'Selected recording' });
+            const panel = page.getByRole('region', {
+                name: 'Selected recording',
+            });
             const destination = panel.getByRole('link', {
                 name: 'Open synthetic destination',
             });
@@ -45,7 +49,9 @@ for (const width of [1440, 390, 320]) {
                 fullPage: true,
                 animations: 'disabled',
             });
-            const clear = panel.getByRole('button', { name: 'Clear selection' });
+            const clear = panel.getByRole('button', {
+                name: 'Clear selection',
+            });
             await clear.focus();
             await page.keyboard.press('Enter');
             await expect(panel).toHaveCount(0);
@@ -67,11 +73,11 @@ for (const width of [1440, 390, 320]) {
     test(`listening admin form evidence ${width}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
         await page.goto('/login');
-        await page.getByLabel('Email address').fill('visual-owner@example.invalid');
-        await page.locator('#password').fill('synthetic-visual-ci-only');
         await page
-            .getByRole('button', { name: 'Log in', exact: true })
-            .click();
+            .getByLabel('Email address')
+            .fill('visual-owner@example.invalid');
+        await page.locator('#password').fill('synthetic-visual-ci-only');
+        await page.getByRole('button', { name: 'Log in', exact: true }).click();
         await expect(page).not.toHaveURL(/\/login$/);
         await page.goto('/admin/catalog/recordings');
         await page
@@ -82,22 +88,33 @@ for (const width of [1440, 390, 320]) {
         await page.getByRole('button', { name: 'View sources' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
-        await dialog.getByLabel('Assertion type').selectOption('listening_links');
+        await dialog
+            .getByLabel('Assertion type')
+            .selectOption('listening_links');
         await dialog.getByLabel('Approved provider code').fill('synthetic');
         await dialog.getByLabel('Provider target ID').fill('visual');
         await dialog
             .getByLabel('Canonical HTTPS URL')
             .fill('https://example.invalid/recording/visual');
         await dialog.getByRole('button', { name: 'Add destination' }).click();
-        await expect(dialog.getByLabel('Approved provider code')).toHaveCount(2);
-        await dialog.getByRole('button', { name: 'Remove destination' }).last().click();
-        await expect(dialog.getByLabel('Approved provider code')).toHaveCount(1);
+        await expect(dialog.getByLabel('Approved provider code')).toHaveCount(
+            2,
+        );
+        await dialog
+            .getByRole('button', { name: 'Remove destination' })
+            .last()
+            .click();
+        await expect(dialog.getByLabel('Approved provider code')).toHaveCount(
+            1,
+        );
         await page.screenshot({
             path: `ui-acceptance/admin-${width}.png`,
             animations: 'disabled',
         });
         await page.keyboard.press('Escape');
         await expect(dialog).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'View sources' })).toBeFocused();
+        await expect(
+            page.getByRole('button', { name: 'View sources' }),
+        ).toBeFocused();
     });
 }
