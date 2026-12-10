@@ -3,6 +3,7 @@
 namespace Tests\Feature\Catalog;
 
 use App\Models\Artist;
+use App\Models\CatalogMutationEvent;
 use App\Models\CatalogRevision;
 use App\Models\Recording;
 use App\Models\Release;
@@ -95,13 +96,34 @@ class ListeningTest extends TestCase
         }
     }
 
+    public function test_listening_mutations_require_authorized_current_editor_and_audit(): void
+    {
+        config(['catalog.synthetic_listening' => true]);
+        $recording = Recording::factory()->create();
+        $editor = User::factory()->create(['catalog_role' => 'editor']);
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+        $endpoint = '/admin/catalog/recordings/'.$recording->id.'/provenance/metadata-claim';
+        $input = ['expected' => 0, 'reason' => 'Synthetic listening assertion', 'field' => 'listening_links', 'value' => [['provider' => 'synthetic', 'url' => 'https://example.invalid/recording/a', 'provider_target_id' => 'a']]];
+        $this->postJson($endpoint, $input)->assertUnauthorized();
+        $this->actingAs($reviewer)->postJson($endpoint, $input)->assertForbidden();
+        $this->actingAs($editor)->postJson($endpoint, $input)->assertRedirect();
+        $this->postJson($endpoint, $input)->assertConflict();
+        $this->assertSame(1, $recording->metadataClaims()->count());
+        $event = CatalogMutationEvent::query()->where('recording_id', $recording->id)->sole();
+        $this->assertSame($editor->id, $event->actor_id);
+        $this->assertSame(1, $event->sequence);
+        $this->assertSame('claim_add', $event->action);
+        $this->assertSame($input['reason'], $event->reason);
+        $this->getJson('/recordings/'.$recording->id.'/listening')->assertNotFound();
+    }
+
     public function test_verified_links_require_separate_rights_and_revocation_hides_revision(): void
     {
         config(['catalog.synthetic_listening' => true]);
         $owner = User::factory()->create(['catalog_role' => 'owner']);
         $artist = Artist::factory()->create();
         $recording = Recording::factory()->create();
-        $source = Source::factory()->create(['title' => 'Synthetic listening evidence']);
+        $source = Source::factory()->create(['title' => 'Synthetic listening evidence', 'reference_uri' => 'https://example.invalid/internal-evidence']);
         $p = app(PublicationService::class);
         $m = app(CatalogMutationService::class);
         foreach (['reference_metadata', 'factual_extraction'] as $scope) {
@@ -128,7 +150,7 @@ class ListeningTest extends TestCase
         } catch (DomainException) {
             $this->assertTrue(true);
         }
-        $right = $p->recordRights($owner, $source, 'external_link', 'allowed', 'Synthetic decision', 'Test only');
+        $right = $p->recordRights($owner, $source, 'external_link', 'allowed', 'Synthetic decision', 'Test only', null, now()->addDay());
         $verification = $p->verify($owner, $claim, 'accepted', 'Test');
         $this->assertTrue($p->verificationState($title)['current']);
         $this->assertArrayNotHasKey('external_right_id', $titleVerification->evidence_snapshot[0]);
@@ -143,8 +165,20 @@ class ListeningTest extends TestCase
         $endpoint = '/recordings/'.$recording->id.'/listening';
         $this->getJson($endpoint)->assertNotFound();
         $this->publish($p, $owner, $revision);
-        $this->getJson($endpoint)->assertOk()->assertJsonPath('links.0.url', $url)
+        $response = $this->getJson($endpoint)->assertOk()->assertJsonPath('links.0.url', $url)
             ->assertJsonMissingPath('links.0.provider_target_id')->assertJsonCount(1, 'links');
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $response->assertExactJson([
+            'id' => $recording->id,
+            'title' => 'Synthetic listening recording',
+            'artists' => [['id' => $artist->id, 'name' => 'Synthetic artist']],
+            'releases' => [],
+            'links' => [['provider' => 'synthetic', 'url' => $url]],
+        ]);
+        $this->travel(2)->days();
+        $this->getJson($endpoint)->assertNotFound()->assertExactJson(['message' => 'Not found.']);
+        $this->travelBack();
+        $this->getJson($endpoint)->assertOk();
         $this->get('/recordings/'.$recording->id)->assertOk()->assertDontSee($url);
         $catalog = app(PublicCatalog::class);
         DB::enableQueryLog();
@@ -200,6 +234,15 @@ class ListeningTest extends TestCase
         $this->getJson($endpoint)->assertNotFound();
         $this->getJson($releaseEndpoint)->assertNotFound();
         config(['catalog.synthetic_listening' => true]);
+        $m->addEvidence($owner, $recording, $m->sequence($recording), $claim, $source, 'Synthetic dispute', 'disputes', 'Test');
+        $this->getJson($endpoint)->assertNotFound();
+        $this->assertFalse($p->verificationState($claim)['current']);
+        try {
+            $p->verify($owner, $claim, 'accepted', 'Test disputed destination');
+            $this->fail('Disputed listening claim accepted.');
+        } catch (DomainException) {
+            $this->assertTrue(true);
+        }
         $p->recordRights($owner, $source, 'external_link', 'denied', 'Synthetic revocation', 'Test only', $right->id);
         $this->getJson($endpoint)->assertNotFound();
         $this->get('/recordings/'.$recording->id)->assertNotFound();
