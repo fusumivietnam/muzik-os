@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import PublicLayout from './layout';
+import { ReleaseListeningLinks, SelectRecording } from './listening-panel';
 
 type RecordData = {
     type: string;
@@ -39,6 +40,16 @@ export default function DiscoveryShow({ record }: { record: RecordData }) {
             <Head title={title} />
             <p className="text-sm text-muted-foreground">{record.type}</p>
             <h1 className="mb-6 text-3xl font-semibold break-words">{title}</h1>
+            {record.type === 'recordings' && (
+                <div className="mb-6">
+                    <SelectRecording id={record.id} />
+                </div>
+            )}
+            {record.type === 'releases' && (
+                <div className="mb-6">
+                    <ReleaseListeningLinks id={record.id} />
+                </div>
+            )}
             <section className="mb-8 space-y-2" aria-labelledby="metadata">
                 <h2 id="metadata" className="text-xl font-semibold">
                     Metadata
@@ -95,15 +106,21 @@ export default function DiscoveryShow({ record }: { record: RecordData }) {
                     </p>
                 )}
                 {record.tracks.map((track) => (
-                    <p key={`${track.medium_no}-${track.position}`}>
-                        {track.medium_no}.{track.position} ·{' '}
-                        <Link
-                            className="underline"
-                            href={`/recordings/${track.recording_id}`}
-                        >
-                            {track.display_title ?? track.name}
-                        </Link>
-                    </p>
+                    <div
+                        key={`${track.medium_no}-${track.position}`}
+                        className="flex flex-wrap items-center gap-2"
+                    >
+                        <p>
+                            {track.medium_no}.{track.position} ·{' '}
+                            <Link
+                                className="underline"
+                                href={`/recordings/${track.recording_id}`}
+                            >
+                                {track.display_title ?? track.name}
+                            </Link>
+                        </p>
+                        <SelectRecording id={track.recording_id} />
+                    </div>
                 ))}
             </section>
             <section className="mb-8 space-y-2" aria-labelledby="credits">

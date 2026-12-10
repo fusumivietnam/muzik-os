@@ -48,6 +48,44 @@ class PublicCatalog
         });
     }
 
+    /** @return array<string, mixed>|null */
+    public function listening(string $type, int $id): ?array
+    {
+        if (! in_array($type, ['recordings', 'releases'], true)) {
+            return null;
+        }
+
+        return CatalogTransaction::run(function () use ($type, $id) {
+            $entity = $type === 'recordings'
+                ? Recording::query()->find($id)
+                : Release::query()->find($id);
+            if ($entity === null || ($projection = $this->publication->publicProjection($entity)) === null) {
+                return null;
+            }
+            $payload = $projection['payload'];
+            $artists = [];
+            foreach (array_slice($payload['billing'] ?? [], 0, 8) as $entry) {
+                $artist = $this->read('artists', $entry['artist_id']);
+                if ($artist === null) {
+                    return null;
+                }
+                $artists[] = ['id' => $artist['id'], 'name' => $artist['fields']['display_name']];
+            }
+            $links = array_map(
+                fn (array $link) => ['provider' => $link['provider'], 'url' => $link['url']],
+                $payload['fields']['listening_links'] ?? [],
+            );
+
+            return [
+                'id' => $id,
+                'title' => $payload['fields']['title'],
+                'artists' => $artists,
+                'releases' => $type === 'recordings' ? $this->related($type, $id) : [],
+                'links' => $links,
+            ];
+        });
+    }
+
     /** @return list<array<string, mixed>> */
     private function related(string $type, int $id): array
     {

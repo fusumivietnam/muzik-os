@@ -15,6 +15,7 @@ use App\Models\Source;
 use App\Models\Track;
 use App\Models\User;
 use Closure;
+use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
@@ -311,11 +312,17 @@ class CatalogMutationService
         return $this->mutate($user, $entity, $expected, 'claim_add', $reason, function ($fresh) use ($field, $value) {
             $fields = match (true) {
                 $fresh instanceof Artist => ['display_name', 'kind'],
-                $fresh instanceof Release => ['title', 'release_type', 'release_date'],
-                default => ['title', 'duration_ms'],
+                $fresh instanceof Release => ['title', 'release_type', 'release_date', 'listening_links'],
+                default => ['title', 'duration_ms', 'listening_links'],
             };
             $this->rule(in_array($field, $fields, true), 'field', 'Invalid assertion field.');
-            if ($field === 'release_date') {
+            if ($field === 'listening_links') {
+                try {
+                    $value = app(ListeningLinkPolicy::class)->normalize($fresh, $value);
+                } catch (DomainException $error) {
+                    throw ValidationException::withMessages(['value' => $error->getMessage()]);
+                }
+            } elseif ($field === 'release_date') {
                 $this->rule(is_array($value) && array_diff(array_keys($value), ['year', 'month', 'day']) === [] && isset($value['year']), 'value', 'Invalid date assertion.');
                 $date = $this->metadata('releases', ['title' => 'Validation', 'release_year' => $value['year'], 'release_month' => $value['month'] ?? null, 'release_day' => $value['day'] ?? null]);
                 $value = ['year' => (int) $date['release_year']];

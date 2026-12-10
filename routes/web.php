@@ -8,6 +8,7 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/', [DiscoveryController::class, 'home'])->name('home');
     Route::get('/search', [DiscoveryController::class, 'search'])->name('discovery.search');
     Route::get('/{type}', [DiscoveryController::class, 'index'])->whereIn('type', ['artists', 'releases', 'recordings'])->name('discovery.index');
+    Route::get('/{type}/{id}/listening', [DiscoveryController::class, 'listening'])->whereIn('type', ['recordings', 'releases'])->whereNumber('id')->name('discovery.listening');
     Route::get('/{type}/{id}', [DiscoveryController::class, 'show'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('discovery.show');
 });
 
