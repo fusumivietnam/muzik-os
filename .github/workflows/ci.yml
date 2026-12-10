@@ -209,7 +209,9 @@ jobs:
           for width in 1440 390 320; do
             CACHE_PREFIX="muzik-ci-ui-$width" npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none listening-evidence.spec.mjs --grep "evidence $width"
           done
-          test "$(find ui-acceptance -type f -name '*.png' | wc -l)" -eq 21
+          php artisan db:seed --class=ReleaseListeningVisualSeeder --force
+          CACHE_PREFIX=muzik-ci-release-positive npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none release-listening-evidence.spec.mjs
+          test "$(find ui-acceptance -type f -name '*.png' | wc -l)" -eq 33
           git diff --exit-code -- tests/Browser/baselines
 
       - name: Upload listening UI acceptance evidence
