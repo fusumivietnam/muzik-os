@@ -10,12 +10,17 @@ for (const width of [1440, 390, 320]) {
             await page.goto('/recordings');
             await page
                 .getByRole('button', {
-                    name: theme === 'system-light' ? 'System' : theme[0].toUpperCase() + theme.slice(1),
+                    name:
+                        theme === 'system-light'
+                            ? 'System'
+                            : theme[0].toUpperCase() + theme.slice(1),
                     exact: true,
                 })
                 .click();
             await expect(page.locator('html')).toHaveClass(
-                theme === 'light' || theme === 'system-light' ? /^(?!.*\bdark\b).*$/ : /\bdark\b/,
+                theme === 'light' || theme === 'system-light'
+                    ? /^(?!.*\bdark\b).*$/
+                    : /\bdark\b/,
             );
             await page
                 .getByRole('link', { name: 'SYNTHETIC public recording' })
@@ -73,7 +78,9 @@ for (const width of [1440, 390, 320]) {
     }
 
     for (const theme of ['light', 'dark']) {
-        test(`listening admin form evidence ${width} ${theme}`, async ({ page }) => {
+        test(`listening admin form evidence ${width} ${theme}`, async ({
+            page,
+        }) => {
             await page.setViewportSize({ width, height: 900 });
             await page.emulateMedia({ colorScheme: theme });
             await page.addInitScript(() => {
@@ -84,7 +91,9 @@ for (const width of [1440, 390, 320]) {
                 .getByLabel('Email address')
                 .fill('visual-owner@example.invalid');
             await page.locator('#password').fill('synthetic-visual-ci-only');
-            await page.getByRole('button', { name: 'Log in', exact: true }).click();
+            await page
+                .getByRole('button', { name: 'Log in', exact: true })
+                .click();
             await expect(page).not.toHaveURL(/\/login$/);
             await page.goto('/admin/catalog/recordings');
             await page
@@ -103,17 +112,19 @@ for (const width of [1440, 390, 320]) {
             await dialog
                 .getByLabel('Canonical HTTPS URL')
                 .fill('https://example.invalid/recording/visual');
-            await dialog.getByRole('button', { name: 'Add destination' }).click();
-            await expect(dialog.getByLabel('Approved provider code')).toHaveCount(
-                2,
-            );
+            await dialog
+                .getByRole('button', { name: 'Add destination' })
+                .click();
+            await expect(
+                dialog.getByLabel('Approved provider code'),
+            ).toHaveCount(2);
             await dialog
                 .getByRole('button', { name: 'Remove destination' })
                 .last()
                 .click();
-            await expect(dialog.getByLabel('Approved provider code')).toHaveCount(
-                1,
-            );
+            await expect(
+                dialog.getByLabel('Approved provider code'),
+            ).toHaveCount(1);
             await page.screenshot({
                 path: `ui-acceptance/admin-${width}-${theme}.png`,
                 animations: 'disabled',
