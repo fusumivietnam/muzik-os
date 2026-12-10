@@ -207,7 +207,7 @@ jobs:
           CACHE_PREFIX=muzik-ci-listening npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none public-discovery-detail.spec.mjs --grep 'listening selection and invalidation'
           # Capture evidence only; never create or update accepted snapshots.
           for width in 1440 390 320; do
-            CACHE_PREFIX="muzik-ci-ui-$width" npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none listening-evidence.spec.mjs --grep "evidence $width"
+            CACHE_PREFIX="muzik-ci-ui-$width" npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none listening-evidence.spec.mjs --grep "listening (UI|admin form) evidence $width "
           done
           php artisan db:seed --class=ReleaseListeningVisualSeeder --force
           CACHE_PREFIX=muzik-ci-release-positive npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none release-listening-evidence.spec.mjs
