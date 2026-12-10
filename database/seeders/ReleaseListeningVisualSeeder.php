@@ -36,7 +36,10 @@ class ReleaseListeningVisualSeeder extends Seeder
                 ['provider' => 'synthetic', 'url' => 'https://example.invalid/release/visual', 'provider_target_id' => 'visual'],
             ], 'Synthetic release listening assertion');
             $m->addEvidence($owner, $release, $m->sequence($release), $claim, $source, 'Exact synthetic release destination', 'supports', 'Synthetic evidence');
-            $ids = $active->verifications()->pluck('claim_verifications.id')->all();
+            $ids = [];
+            foreach ($active->verifications()->get() as $verification) {
+                $ids[] = $verification->id;
+            }
             $ids[] = $p->verify($owner, $claim, 'accepted', 'Synthetic review')->id;
             $revision = $p->createDraft($owner, $release, $ids, 2);
             $p->transition($owner, $revision, 'submitted', 'Synthetic submit', 0);
