@@ -13,7 +13,7 @@ class CorrectionContext
         return Crypt::encryptString(json_encode([
             'context' => $context,
             'session' => hash('sha256', $session),
-            'issued_at' => now()->timestamp,
+            'issued_at' => now()->getTimestamp(),
         ], JSON_THROW_ON_ERROR));
     }
 
@@ -28,7 +28,7 @@ class CorrectionContext
         } catch (DecryptException) {
             throw new CatalogConflict('Refresh the correction context.');
         }
-        $at = now()->timestamp;
+        $at = now()->getTimestamp();
         if (! is_array($data) || ($data['context'] ?? null) !== $context
             || ($data['session'] ?? null) !== hash('sha256', $session)
             || ! is_int($data['issued_at'] ?? null)
