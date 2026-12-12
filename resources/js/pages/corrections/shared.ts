@@ -1,8 +1,12 @@
-export type CorrectionValue = string | number | {
-    year: number;
-    month?: number;
-    day?: number;
-} | null;
+export type CorrectionValue =
+    | string
+    | number
+    | {
+          year: number;
+          month?: number;
+          day?: number;
+      }
+    | null;
 
 export function valueLabel(value: CorrectionValue | undefined): string {
     if (value == null) {
@@ -24,7 +28,10 @@ export function categoryLabel(category: string): string {
 export const fieldClass =
     'w-full min-w-0 rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none';
 
-export async function correctionCommand(url: string, data: object): Promise<string | null> {
+export async function correctionCommand(
+    url: string,
+    data: object,
+): Promise<string | null> {
     try {
         const cookie = document.cookie
             .split('; ')
@@ -39,7 +46,9 @@ export async function correctionCommand(url: string, data: object): Promise<stri
             headers: {
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
-                'X-XSRF-TOKEN': decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)),
+                'X-XSRF-TOKEN': decodeURIComponent(
+                    cookie.slice('XSRF-TOKEN='.length),
+                ),
             },
             body: JSON.stringify(data),
             redirect: 'manual',

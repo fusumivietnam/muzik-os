@@ -49,7 +49,14 @@ export function AppSidebar() {
           ]
         : mainNavItems;
     const navigation = canReviewCorrections
-        ? [...items, { title: 'Corrections', href: '/admin/corrections', icon: Library }]
+        ? [
+              ...items,
+              {
+                  title: 'Corrections',
+                  href: '/admin/corrections',
+                  icon: Library,
+              },
+          ]
         : items;
 
     return (

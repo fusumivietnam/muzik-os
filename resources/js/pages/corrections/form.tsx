@@ -48,7 +48,9 @@ export default function CorrectionForm({ form }: Props) {
                     {valueLabel(form.fields.display_name ?? form.fields.title)}
                 </p>
                 <p className="text-sm text-muted-foreground">
-                    Corrections are reviewed privately. Submitting does not change published information. Do not include personal information or copyrighted excerpts.
+                    Corrections are reviewed privately. Submitting does not
+                    change published information. Do not include personal
+                    information or copyrighted excerpts.
                 </p>
                 <form
                     className="grid gap-4"
@@ -72,13 +74,16 @@ export default function CorrectionForm({ form }: Props) {
                                 ...(day ? { day: Number(day) } : {}),
                             };
                         }
-                        const result = await correctionCommand(base + '/corrections', {
-                            context: form.context,
-                            category,
-                            proposed_value: proposed,
-                            explanation,
-                            evidence_reference: evidence.trim() || null,
-                        });
+                        const result = await correctionCommand(
+                            base + '/corrections',
+                            {
+                                context: form.context,
+                                category,
+                                proposed_value: proposed,
+                                explanation,
+                                evidence_reference: evidence.trim() || null,
+                            },
+                        );
                         if (result === null) {
                             window.location.assign(base);
                             return;
@@ -89,7 +94,9 @@ export default function CorrectionForm({ form }: Props) {
                         requestAnimationFrame(() => errorRef.current?.focus());
                     }}
                 >
-                    <Label htmlFor="correction-category">Field to correct</Label>
+                    <Label htmlFor="correction-category">
+                        Field to correct
+                    </Label>
                     <select
                         id="correction-category"
                         className={fieldClass}
@@ -111,42 +118,120 @@ export default function CorrectionForm({ form }: Props) {
                     {!contextual && (
                         <>
                             <div className="grid gap-1 rounded-md border p-3 break-words">
-                                <p className="text-sm text-muted-foreground">Current published value</p>
+                                <p className="text-sm text-muted-foreground">
+                                    Current published value
+                                </p>
                                 <p>{valueLabel(form.fields[category])}</p>
                             </div>
                             <Label htmlFor="correction-value">
-                                {category === 'release_date' ? 'Proposed year' : 'Proposed value'}
+                                {category === 'release_date'
+                                    ? 'Proposed year'
+                                    : 'Proposed value'}
                             </Label>
                             <Input
                                 id="correction-value"
-                                type={category === 'release_date' || category === 'duration_ms' ? 'number' : 'text'}
+                                type={
+                                    category === 'release_date' ||
+                                    category === 'duration_ms'
+                                        ? 'number'
+                                        : 'text'
+                                }
                                 min={1}
-                                max={category === 'release_date' ? 9999 : 2147483647}
+                                max={
+                                    category === 'release_date'
+                                        ? 9999
+                                        : 2147483647
+                                }
                                 step={1}
-                                maxLength={category === 'kind' || category === 'release_type' ? 32 : 255}
+                                maxLength={
+                                    category === 'kind' ||
+                                    category === 'release_type'
+                                        ? 32
+                                        : 255
+                                }
                                 required
                                 disabled={busy}
                                 value={value}
-                                onChange={(event) => setValue(event.target.value)}
+                                onChange={(event) =>
+                                    setValue(event.target.value)
+                                }
                             />
                             {category === 'release_date' && (
                                 <>
-                                    <Label htmlFor="correction-month">Month (optional)</Label>
-                                    <Input id="correction-month" type="number" min={1} max={12} step={1} disabled={busy} value={month} onChange={(event) => setMonth(event.target.value)} />
-                                    <Label htmlFor="correction-day">Day (optional)</Label>
-                                    <Input id="correction-day" type="number" min={1} max={31} step={1} disabled={busy} value={day} onChange={(event) => setDay(event.target.value)} />
+                                    <Label htmlFor="correction-month">
+                                        Month (optional)
+                                    </Label>
+                                    <Input
+                                        id="correction-month"
+                                        type="number"
+                                        min={1}
+                                        max={12}
+                                        step={1}
+                                        disabled={busy}
+                                        value={month}
+                                        onChange={(event) =>
+                                            setMonth(event.target.value)
+                                        }
+                                    />
+                                    <Label htmlFor="correction-day">
+                                        Day (optional)
+                                    </Label>
+                                    <Input
+                                        id="correction-day"
+                                        type="number"
+                                        min={1}
+                                        max={31}
+                                        step={1}
+                                        disabled={busy}
+                                        value={day}
+                                        onChange={(event) =>
+                                            setDay(event.target.value)
+                                        }
+                                    />
                                 </>
                             )}
                         </>
                     )}
                     <Label htmlFor="correction-explanation">Explanation</Label>
-                    <textarea id="correction-explanation" className={fieldClass} rows={4} required maxLength={2000} disabled={busy} value={explanation} onChange={(event) => setExplanation(event.target.value)} />
-                    <Label htmlFor="correction-evidence">Evidence reference (optional)</Label>
-                    <textarea id="correction-evidence" className={fieldClass} rows={3} maxLength={1000} disabled={busy} value={evidence} onChange={(event) => setEvidence(event.target.value)} />
-                    {error && <p ref={errorRef} tabIndex={-1} role="alert" className="text-sm text-destructive">{error}</p>}
+                    <textarea
+                        id="correction-explanation"
+                        className={fieldClass}
+                        rows={4}
+                        required
+                        maxLength={2000}
+                        disabled={busy}
+                        value={explanation}
+                        onChange={(event) => setExplanation(event.target.value)}
+                    />
+                    <Label htmlFor="correction-evidence">
+                        Evidence reference (optional)
+                    </Label>
+                    <textarea
+                        id="correction-evidence"
+                        className={fieldClass}
+                        rows={3}
+                        maxLength={1000}
+                        disabled={busy}
+                        value={evidence}
+                        onChange={(event) => setEvidence(event.target.value)}
+                    />
+                    {error && (
+                        <p
+                            ref={errorRef}
+                            tabIndex={-1}
+                            role="alert"
+                            className="text-sm text-destructive"
+                        >
+                            {error}
+                        </p>
+                    )}
                     <div className="flex flex-wrap gap-2">
-                        <Button type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit correction'}</Button>
-                        <Button variant="outline" asChild><Link href={base}>Cancel</Link></Button>
+                        <Button type="submit" disabled={busy}>
+                            {busy ? 'Submitting…' : 'Submit correction'}
+                        </Button>
+                        <Button variant="outline" asChild>
+                            <Link href={base}>Cancel</Link>
+                        </Button>
                     </div>
                 </form>
             </div>
