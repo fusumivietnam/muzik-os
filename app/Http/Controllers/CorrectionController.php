@@ -36,6 +36,15 @@ class CorrectionController extends Controller
         return $user;
     }
 
+    /** @param array<string, mixed> $props */
+    private function page(Request $request, string $component, array $props): Response
+    {
+        $response = Inertia::render($component, $props)->toResponse($request);
+        $response->headers->set('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
     private function missing(): JsonResponse
     {
         return response()->json(['message' => 'Not found.'], 404, ['Cache-Control' => 'no-store']);
@@ -59,7 +68,7 @@ class CorrectionController extends Controller
             return $this->missing();
         }
 
-        return Inertia::render('corrections/form', ['form' => $form])->toResponse($request)->header('Cache-Control', 'no-store');
+        return $this->page($request, 'corrections/form', ['form' => $form]);
     }
 
     /** @return array<string, mixed> */
@@ -119,21 +128,21 @@ class CorrectionController extends Controller
                 default => ['type' => 'recordings', 'id' => $revision->recording_id],
             };
             $items[] = ['id' => $row->id, 'category' => $row->category, 'target' => $target,
-                'submitted_at' => $row->submitted_at->toIso8601String(), 'status' => $row->reviewEvent?->decision ?? 'pending'];
+                'submitted_at' => $row->submitted_at->toIso8601String(), 'status' => $row->reviewEvent->decision ?? 'pending'];
         }
 
-        return Inertia::render('corrections/index', [
+        return $this->page($request, 'corrections/index', [
             'items' => $items,
             'status' => $filter,
             'next' => $rows->count() > 20 ? (string) $items[19]['id'] : null,
-        ])->toResponse($request)->header('Cache-Control', 'no-store');
+        ]);
     }
 
     public function show(Request $request, string $id): Response
     {
         $detail = $this->service->detail($this->actor($request), $this->key($id), $request->session()->getId());
 
-        return Inertia::render('corrections/show', ['correction' => $detail])->toResponse($request)->header('Cache-Control', 'no-store');
+        return $this->page($request, 'corrections/show', ['correction' => $detail]);
     }
 
     public function decide(Request $request, string $id): Response

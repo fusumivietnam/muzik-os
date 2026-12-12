@@ -59,7 +59,7 @@ class CorrectionService
             CorrectionContext::check($input['context'] ?? null, $this->submissionContext($type, $id, $context['revision_id']), $session);
             $fields = CorrectionInput::fields($type, $context['payload']);
             $value = $values['proposed_value'];
-            if ($value !== null && array_key_exists($values['category'], $fields) && $fields[$values['category']] == $value) {
+            if ($value !== null && array_key_exists($values['category'], $fields) && (is_array($value) ? $fields[$values['category']] == $value : $fields[$values['category']] === $value)) {
                 throw ValidationException::withMessages(['proposed_value' => 'Propose a different value.']);
             }
 
