@@ -12,6 +12,7 @@ for (const width of [1440, 390, 320]) {
             await page
                 .getByRole('link', { name: 'SYNTHETIC public —' })
                 .click();
+            await expect(page).toHaveURL(/\/artists\/\d+$/);
             const base = page.url();
             await page
                 .getByRole('link', { name: 'Suggest a correction' })
