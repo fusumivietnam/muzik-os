@@ -20,19 +20,13 @@ for (const width of [1440, 390, 320]) {
                 page.getByRole('heading', { name: 'Suggest a correction' }),
             ).toBeVisible();
             const proposal = 'SYNTHETIC correction ' + width + ' ' + theme;
-            const missingCsrf = await page.evaluate(async (url) => {
-                const response = await fetch(url, {
-                    method: 'POST',
-                    headers: {
-                        Accept: 'application/json',
-                        'Content-Type': 'application/json',
-                    },
-                    body: '{}',
-                    credentials: 'omit',
-                });
-                return response.status;
-            }, base + '/corrections');
-            expect(missingCsrf).toBe(419);
+            // A same-origin browser fetch can satisfy Laravel's origin check.
+            // APIRequestContext sends neither browser origin metadata nor a CSRF token.
+            const missingCsrf = await page.request.post(base + '/corrections', {
+                headers: { Accept: 'application/json' },
+                data: {},
+            });
+            expect(missingCsrf.status()).toBe(419);
             await page.getByLabel('Proposed value').fill(proposal);
             await page
                 .getByLabel('Explanation', { exact: true })
