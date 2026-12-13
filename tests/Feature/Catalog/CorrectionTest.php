@@ -9,10 +9,14 @@ use App\Models\Evidence;
 use App\Models\MetadataClaim;
 use App\Models\Source;
 use App\Models\User;
+use App\Services\Catalog\CorrectionInput;
+use App\Services\Catalog\CorrectionService;
 use App\Services\Catalog\PublicationService;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -199,5 +203,92 @@ class CorrectionTest extends TestCase
             }
         }
         $this->assertDatabaseHas('correction_proposals', ['id' => $proposal->id, 'explanation' => 'Synthetic explanation']);
+    }
+
+    public function test_queue_is_bounded_and_excludes_private_text(): void
+    {
+        [$owner, , $revision] = $this->publishedArtist();
+        for ($i = 0; $i < 21; $i++) {
+            CorrectionProposal::query()->create([
+                'submitted_revision_id' => $revision->id,
+                'category' => 'other_context',
+                'explanation' => 'Private synthetic explanation',
+                'submitted_at' => now(),
+            ]);
+        }
+        $this->actingAs($owner);
+        $response = $this->get('/admin/corrections')->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('items', 20)
+            ->has('items.0', 5)
+            ->missing('items.0.explanation')
+            ->missing('items.0.submitted_revision_id')
+            ->has('next'));
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+        $props = $response->viewData('page')['props'];
+        $this->get('/admin/corrections?before='.$props['next'])->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('items', 1)
+            ->where('next', null));
+        $this->getJson('/admin/corrections?status=unknown')->assertUnprocessable();
+        $this->getJson('/admin/corrections?before=invalid')->assertUnprocessable();
+        $this->get('/admin/corrections?status=accepted')->assertOk()->assertInertia(fn (Assert $page) => $page->has('items', 0));
+    }
+
+    public function test_review_rechecks_revoked_actor_inside_transaction(): void
+    {
+        [, , $revision] = $this->publishedArtist();
+        $proposal = CorrectionProposal::query()->create([
+            'submitted_revision_id' => $revision->id,
+            'category' => 'other_context',
+            'explanation' => 'Synthetic context',
+            'submitted_at' => now(),
+        ]);
+        $reviewer = User::factory()->create(['catalog_role' => 'reviewer']);
+        $service = app(CorrectionService::class);
+        $detail = $service->detail($reviewer, $proposal->id, 'synthetic-session');
+        User::query()->whereKey($reviewer->id)->update(['catalog_role' => 'editor']);
+        try {
+            $service->decide($reviewer, $proposal->id, 'synthetic-session', [
+                'context' => $detail['context'],
+                'expected_sequence' => 0,
+                'decision' => 'accepted',
+                'reason' => 'Synthetic decision',
+            ]);
+            $this->fail('Revoked actor was authorized.');
+        } catch (AuthorizationException) {
+            $this->assertDatabaseCount('correction_review_events', 0);
+        }
+    }
+
+    public function test_typed_values_reject_invalid_dates_and_context_assertions(): void
+    {
+        $base = ['category' => 'release_date', 'explanation' => 'Synthetic correction'];
+        $valid = ['year' => 2024, 'month' => 2, 'day' => 29];
+        $this->assertSame($valid, CorrectionInput::proposal('releases', $base + ['proposed_value' => $valid])['proposed_value']);
+        foreach ([
+            ['year' => 2023, 'month' => 2, 'day' => 29],
+            ['year' => 2024, 'day' => 1],
+            ['year' => 2024, 'month' => null],
+            ['year' => '2024'],
+            ['year' => 10000],
+            ['year' => 2024, 'extra' => 1],
+        ] as $value) {
+            try {
+                CorrectionInput::proposal('releases', $base + ['proposed_value' => $value]);
+                $this->fail('Invalid date accepted.');
+            } catch (ValidationException) {
+                $this->assertTrue(true);
+            }
+        }
+        foreach (['42', 0, -1, 2147483648, 1.5] as $value) {
+            try {
+                CorrectionInput::proposal('recordings', ['category' => 'duration_ms', 'proposed_value' => $value, 'explanation' => 'Synthetic']);
+                $this->fail('Invalid duration accepted.');
+            } catch (ValidationException) {
+                $this->assertTrue(true);
+            }
+        }
+        $this->assertNull(CorrectionInput::proposal('artists', ['category' => 'alias_context', 'explanation' => 'Synthetic'])['proposed_value']);
+        $this->expectException(ValidationException::class);
+        CorrectionInput::proposal('artists', ['category' => 'alias_context', 'explanation' => 'Synthetic', 'proposed_value' => 'Unverified alias']);
     }
 }
