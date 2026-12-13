@@ -2,9 +2,7 @@ import { expect, test } from '@playwright/test';
 
 for (const width of [1440, 390, 320]) {
     for (const theme of ['light', 'dark']) {
-        test('correction workflow ' + width + ' ' + theme, async ({
-            page,
-        }) => {
+        test('correction workflow ' + width + ' ' + theme, async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             await page.emulateMedia({ colorScheme: theme });
             await page.addInitScript(() => {
@@ -46,11 +44,18 @@ for (const width of [1440, 390, 320]) {
             await expect(page.getByLabel('Proposed value')).toBeFocused();
             expect(
                 await page.evaluate(
-                    () => document.documentElement.scrollWidth <= window.innerWidth,
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
                 ),
             ).toBe(true);
             await page.screenshot({
-                path: 'correction-acceptance/form-' + width + '-' + theme + '.png',
+                path:
+                    'correction-acceptance/form-' +
+                    width +
+                    '-' +
+                    theme +
+                    '.png',
                 fullPage: true,
                 animations: 'disabled',
             });
@@ -64,33 +69,65 @@ for (const width of [1440, 390, 320]) {
                 .click();
             expect((await submitted).status()).toBe(303);
             await expect(page).toHaveURL(base);
-            await expect(page.getByRole('status').filter({
-                hasText: 'Correction received',
-            })).toBeVisible();
-            await expect(page.getByText(proposal, { exact: true })).toHaveCount(0);
+            await expect(
+                page.getByRole('status').filter({
+                    hasText: 'Correction received',
+                }),
+            ).toBeVisible();
+            await expect(page.getByText(proposal, { exact: true })).toHaveCount(
+                0,
+            );
             await page.goto('/login');
-            await page.getByLabel('Email address').fill('visual-owner@example.invalid');
+            await page
+                .getByLabel('Email address')
+                .fill('visual-owner@example.invalid');
             await page.locator('#password').fill('synthetic-visual-ci-only');
-            await page.getByRole('button', { name: 'Log in', exact: true }).click();
+            await page
+                .getByRole('button', { name: 'Log in', exact: true })
+                .click();
             await expect(page).not.toHaveURL(/\/login$/);
             await page.goto('/admin/corrections');
-            await expect(page.getByRole('heading', { name: 'Corrections', exact: true })).toBeVisible();
+            await expect(
+                page.getByRole('heading', { name: 'Corrections', exact: true }),
+            ).toBeVisible();
             await page.screenshot({
-                path: 'correction-acceptance/queue-' + width + '-' + theme + '.png',
+                path:
+                    'correction-acceptance/queue-' +
+                    width +
+                    '-' +
+                    theme +
+                    '.png',
                 fullPage: true,
                 animations: 'disabled',
             });
-            await page.getByRole('region', { name: 'Correction proposals' }).getByRole('link').first().click();
-            await expect(page.getByText(proposal, { exact: true })).toBeVisible();
-            await expect(page.getByRole('button', { name: 'Accept proposal' })).toBeDisabled();
-            await page.getByLabel('Decision reason').fill('Synthetic review only');
+            await page
+                .getByRole('region', { name: 'Correction proposals' })
+                .getByRole('link')
+                .first()
+                .click();
+            await expect(
+                page.getByText(proposal, { exact: true }),
+            ).toBeVisible();
+            await expect(
+                page.getByRole('button', { name: 'Accept proposal' }),
+            ).toBeDisabled();
+            await page
+                .getByLabel('Decision reason')
+                .fill('Synthetic review only');
             expect(
                 await page.evaluate(
-                    () => document.documentElement.scrollWidth <= window.innerWidth,
+                    () =>
+                        document.documentElement.scrollWidth <=
+                        window.innerWidth,
                 ),
             ).toBe(true);
             await page.screenshot({
-                path: 'correction-acceptance/review-' + width + '-' + theme + '.png',
+                path:
+                    'correction-acceptance/review-' +
+                    width +
+                    '-' +
+                    theme +
+                    '.png',
                 fullPage: true,
                 animations: 'disabled',
             });
@@ -101,7 +138,9 @@ for (const width of [1440, 390, 320]) {
             );
             await page.getByRole('button', { name: 'Accept proposal' }).click();
             expect((await decision).status()).toBe(303);
-            await expect(page.getByRole('heading', { name: 'Recorded decision' })).toBeVisible();
+            await expect(
+                page.getByRole('heading', { name: 'Recorded decision' }),
+            ).toBeVisible();
         });
     }
 }
