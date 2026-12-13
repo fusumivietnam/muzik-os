@@ -62,6 +62,8 @@ class CorrectionTest extends TestCase
             ->has('form.context'));
         $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
 
+        $this->withCookie((string) config('session.cookie'), session()->getId())->withCredentials();
+
         return (string) $response->viewData('page')['props']['form']['context'];
     }
 
@@ -111,6 +113,7 @@ class CorrectionTest extends TestCase
             ->where('correction.sequence', 0)
             ->where('correction.submitted.display_name', 'Synthetic published name')
             ->missing('correction.payload'));
+        $this->withCookie((string) config('session.cookie'), session()->getId())->withCredentials();
         $command = [
             'context' => $detail->viewData('page')['props']['correction']['context'],
             'expected_sequence' => 0,
@@ -144,6 +147,11 @@ class CorrectionTest extends TestCase
         $this->travel(31)->minutes();
         $this->postJson($base, $command)->assertConflict();
         $this->travelBack();
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.22']);
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson($base, $command + ['actor_id' => 1])->assertUnprocessable();
+        }
+        $this->postJson($base, $command)->assertTooManyRequests();
         $this->assertDatabaseCount('correction_proposals', 0);
     }
 
@@ -158,12 +166,14 @@ class CorrectionTest extends TestCase
         $review = '/admin/corrections/'.$proposal->id;
         $this->actingAs($owner);
         $old = $this->get($review)->assertOk()->viewData('page')['props']['correction']['context'];
+        $this->withCookie((string) config('session.cookie'), session()->getId())->withCredentials();
         app(PublicationService::class)->transition($owner, $revision, 'withdrawn', 'Synthetic withdrawal', 3);
         $command = ['context' => $old, 'expected_sequence' => 0, 'decision' => 'rejected', 'reason' => 'Synthetic stale review'];
         $this->postJson($review.'/decision', $command)->assertConflict();
         $response = $this->get($review)->assertOk()->assertInertia(fn (Assert $page) => $page
             ->where('correction.stale', true)
             ->where('correction.current', null));
+        $this->withCookie((string) config('session.cookie'), session()->getId())->withCredentials();
         $command['context'] = $response->viewData('page')['props']['correction']['context'];
         $this->postJson($review.'/decision', array_replace($command, ['decision' => 'accepted']))->assertConflict();
         $this->postJson($review.'/decision', $command)->assertStatus(303);
