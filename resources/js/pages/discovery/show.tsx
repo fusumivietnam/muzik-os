@@ -32,7 +32,15 @@ type RecordData = {
     }[];
 };
 
-export default function DiscoveryShow({ record }: { record: RecordData }) {
+export default function DiscoveryShow({
+    record,
+    correctionEnabled,
+    correctionSubmitted,
+}: {
+    record: RecordData;
+    correctionEnabled: boolean;
+    correctionSubmitted: boolean;
+}) {
     const title = record.fields.display_name ?? record.fields.title ?? '';
     const date = record.fields.release_date;
     return (
@@ -40,6 +48,21 @@ export default function DiscoveryShow({ record }: { record: RecordData }) {
             <Head title={title} />
             <p className="text-sm text-muted-foreground">{record.type}</p>
             <h1 className="mb-6 text-3xl font-semibold break-words">{title}</h1>
+            {correctionSubmitted && (
+                <p role="status" className="mb-4 text-sm">
+                    Correction received. Published information is unchanged.
+                </p>
+            )}
+            {correctionEnabled && (
+                <p className="mb-4">
+                    <Link
+                        className="text-sm underline"
+                        href={`/${record.type}/${record.id}/corrections/new`}
+                    >
+                        Suggest a correction
+                    </Link>
+                </p>
+            )}
             {record.type === 'recordings' && (
                 <div className="mb-6">
                     <SelectRecording id={record.id} />

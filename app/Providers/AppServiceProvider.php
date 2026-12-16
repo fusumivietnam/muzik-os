@@ -4,9 +4,12 @@ namespace App\Providers;
 
 use App\Policies\CatalogPolicy;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -28,6 +31,17 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureReviewUrl();
+
+        RateLimiter::for('correction-form', fn (Request $request) => Limit::perMinute(30)->by('correction-form:'.hash('sha256', $request->ip() ?? 'unknown')));
+        RateLimiter::for('correction-submit', function (Request $request): array {
+            $client = hash('sha256', $request->ip() ?? 'unknown');
+
+            return [
+                Limit::perMinute(5)->by('correction-minute:'.$client),
+                Limit::perHour(20)->by('correction-hour:'.$client),
+                Limit::perMinute(60)->by('correction-global'),
+            ];
+        });
 
         Gate::define('catalog.view', [CatalogPolicy::class, 'viewInternal']);
         Gate::define('catalog.edit', [CatalogPolicy::class, 'edit']);
