@@ -201,7 +201,7 @@ jobs:
           php artisan db:seed --class=CatalogVisualSeeder --force
           test "$(find tests/Browser/baselines -type f -name '*.png' | wc -l)" -eq 54
           baseline_status=0
-          npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none catalog.spec.mjs public-discovery.spec.mjs || baseline_status=$?
+          npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none --output=baseline-test-results catalog.spec.mjs public-discovery.spec.mjs || baseline_status=$?
           php artisan db:seed --class=PublicDiscoveryVisualSeeder --force
           # Separate cache namespaces for synthetic guest cohorts; keep application throttle unchanged.
           CACHE_PREFIX=muzik-ci-public-detail npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none public-discovery-detail.spec.mjs --grep 'published public details|bounded concurrent guest discovery'
@@ -245,7 +245,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: catalog-visual-diff
-          path: test-results/**/*.png
+          path: |
+            baseline-test-results/**/*.png
+            test-results/**/*.png
           if-no-files-found: ignore
           retention-days: 3
           compression-level: 0
