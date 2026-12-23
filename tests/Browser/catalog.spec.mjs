@@ -26,9 +26,11 @@ for (const width of [1440, 390, 320]) {
                     exact: true,
                 }),
             ).toHaveCount(2);
-            await expect.soft(page).toHaveScreenshot(`index-${width}-${theme}.png`, {
-                fullPage: true,
-            });
+            await expect
+                .soft(page)
+                .toHaveScreenshot(`index-${width}-${theme}.png`, {
+                    fullPage: true,
+                });
             const artist = page
                 .getByRole('link')
                 .filter({ hasText: 'SYNTHETIC — Nghệ sĩ trùng tên' })
@@ -40,12 +42,11 @@ for (const width of [1440, 390, 320]) {
                     exact: true,
                 }),
             ).toBeVisible();
-            await expect.soft(page).toHaveScreenshot(
-                `artist-${width}-${theme}.png`,
-                {
+            await expect
+                .soft(page)
+                .toHaveScreenshot(`artist-${width}-${theme}.png`, {
                     fullPage: true,
-                },
-            );
+                });
             const edit = page.getByRole('button', {
                 name: 'Edit',
                 exact: true,
@@ -53,11 +54,15 @@ for (const width of [1440, 390, 320]) {
             await expect(page.getByRole('dialog')).toHaveCount(0);
             await edit.click();
             await expect(page.getByRole('dialog')).toBeVisible();
-            await expect.soft(page).toHaveScreenshot(`edit-${width}-${theme}.png`);
+            await expect
+                .soft(page)
+                .toHaveScreenshot(`edit-${width}-${theme}.png`);
             await page.keyboard.press('Escape');
             await expect(page.getByRole('dialog')).toHaveCount(0);
             await expect(edit).toBeFocused();
-            await expect.soft(page).toHaveScreenshot(`focus-${width}-${theme}.png`);
+            await expect
+                .soft(page)
+                .toHaveScreenshot(`focus-${width}-${theme}.png`);
 
             for (const [type, name] of [
                 ['releases', 'SYNTHETIC — Release'],
@@ -78,12 +83,11 @@ for (const width of [1440, 390, 320]) {
                         exact: false,
                     }),
                 ).toBeVisible();
-                await expect.soft(page).toHaveScreenshot(
-                    `${type}-${width}-${theme}.png`,
-                    {
+                await expect
+                    .soft(page)
+                    .toHaveScreenshot(`${type}-${width}-${theme}.png`, {
                         fullPage: true,
-                    },
-                );
+                    });
                 if (type === 'releases') {
                     await page
                         .getByRole('button', {
@@ -92,9 +96,9 @@ for (const width of [1440, 390, 320]) {
                         })
                         .click();
                     await expect(page.getByRole('dialog')).toBeVisible();
-                    await expect.soft(page).toHaveScreenshot(
-                        `track-order-${width}-${theme}.png`,
-                    );
+                    await expect
+                        .soft(page)
+                        .toHaveScreenshot(`track-order-${width}-${theme}.png`);
                     await page.keyboard.press('Escape');
                     await expect(page.getByRole('dialog')).toHaveCount(0);
                 }
@@ -102,9 +106,9 @@ for (const width of [1440, 390, 320]) {
                     .getByRole('button', { name: 'View sources', exact: true })
                     .click();
                 await expect(page.getByRole('dialog')).toBeVisible();
-                await expect.soft(page).toHaveScreenshot(
-                    `sources-${type}-${width}-${theme}.png`,
-                );
+                await expect
+                    .soft(page)
+                    .toHaveScreenshot(`sources-${type}-${width}-${theme}.png`);
                 await page.keyboard.press('Escape');
                 await expect(page.getByRole('dialog')).toHaveCount(0);
             }
