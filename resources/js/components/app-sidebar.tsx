@@ -38,13 +38,26 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const { canViewCatalog } = usePage<{ canViewCatalog: boolean }>().props;
+    const { canViewCatalog, canReviewCorrections } = usePage<{
+        canViewCatalog: boolean;
+        canReviewCorrections: boolean;
+    }>().props;
     const items = canViewCatalog
         ? [
               ...mainNavItems,
               { title: 'Catalog', href: '/admin/catalog', icon: Library },
           ]
         : mainNavItems;
+    const navigation = canReviewCorrections
+        ? [
+              ...items,
+              {
+                  title: 'Corrections',
+                  href: '/admin/corrections',
+                  icon: Library,
+              },
+          ]
+        : items;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -61,7 +74,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={items} />
+                <NavMain items={navigation} />
             </SidebarContent>
 
             <SidebarFooter>
