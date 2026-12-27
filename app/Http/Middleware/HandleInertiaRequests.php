@@ -43,6 +43,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $request->user(),
             ],
             'canViewCatalog' => Gate::allows('catalog.view'),
+            'canReviewCorrections' => Gate::allows('catalog.review'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

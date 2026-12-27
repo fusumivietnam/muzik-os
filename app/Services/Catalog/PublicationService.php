@@ -619,6 +619,24 @@ class PublicationService
     /** @return array<string, mixed>|null */
     private function projection(Artist|Release|Recording $entity, CarbonInterface $at): ?array
     {
+        return $this->eligibleRevision($entity, $at)['payload'] ?? null;
+    }
+
+    /** @return array{revision_id: int, payload: array<string, mixed>}|null */
+    public function correctionContext(Artist|Release|Recording $entity): ?array
+    {
+        return $this->atomic(function () use ($entity) {
+            try {
+                return $this->eligibleRevision($this->lockEntity($entity), now());
+            } catch (DomainException) {
+                return null;
+            }
+        });
+    }
+
+    /** @return array{revision_id: int, payload: array<string, mixed>}|null */
+    private function eligibleRevision(Artist|Release|Recording $entity, CarbonInterface $at): ?array
+    {
         $revision = $this->active($entity)[0] ?? null;
         if ($revision === null) {
             return null;
@@ -626,7 +644,7 @@ class PublicationService
         $payload = $this->validateRevision($revision, $entity, $at);
         $this->validateDependencies($revision, $at);
 
-        return $payload;
+        return ['revision_id' => $revision->id, 'payload' => $payload];
     }
 
     private function validateDependencies(CatalogRevision $revision, CarbonInterface $at): void

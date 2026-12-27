@@ -200,7 +200,8 @@ jobs:
         run: |
           php artisan db:seed --class=CatalogVisualSeeder --force
           test "$(find tests/Browser/baselines -type f -name '*.png' | wc -l)" -eq 54
-          npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none catalog.spec.mjs public-discovery.spec.mjs
+          baseline_status=0
+          npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none --output=baseline-test-results catalog.spec.mjs public-discovery.spec.mjs || baseline_status=$?
           php artisan db:seed --class=PublicDiscoveryVisualSeeder --force
           # Separate cache namespaces for synthetic guest cohorts; keep application throttle unchanged.
           CACHE_PREFIX=muzik-ci-public-detail npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none public-discovery-detail.spec.mjs --grep 'published public details|bounded concurrent guest discovery'
@@ -212,7 +213,12 @@ jobs:
           php artisan db:seed --class=ReleaseListeningVisualSeeder --force
           CACHE_PREFIX=muzik-ci-release-positive npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none release-listening-evidence.spec.mjs
           test "$(find ui-acceptance -type f -name '*.png' | wc -l)" -eq 33
+          for width in 1440 390 320; do
+            CACHE_PREFIX="muzik-ci-corrections-$width" npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none corrections.spec.mjs --grep "correction workflow $width "
+          done
+          test "$(find correction-acceptance -type f -name '*.png' | wc -l)" -eq 18
           git diff --exit-code -- tests/Browser/baselines
+          exit "$baseline_status"
 
       - name: Upload listening UI acceptance evidence
         if: ${{ steps.browser.outcome == 'success' }}
@@ -224,12 +230,24 @@ jobs:
           retention-days: 3
           compression-level: 0
 
+      - name: Upload correction UI acceptance evidence
+        if: ${{ !cancelled() && steps.browser.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: correction-ui-acceptance
+          path: correction-acceptance/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+          compression-level: 0
+
       - name: Upload synthetic visual diff evidence
         if: ${{ failure() && steps.browser.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: catalog-visual-diff
-          path: test-results/**/*.png
+          path: |
+            baseline-test-results/**/*.png
+            test-results/**/*.png
           if-no-files-found: ignore
           retention-days: 3
           compression-level: 0

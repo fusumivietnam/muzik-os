@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\DiscoveryController;
+use App\Http\Middleware\CorrectionIntake;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function () {
@@ -12,7 +14,18 @@ Route::middleware('throttle:60,1')->group(function () {
     Route::get('/{type}/{id}', [DiscoveryController::class, 'show'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->name('discovery.show');
 });
 
+Route::middleware(CorrectionIntake::class)->group(function () {
+    Route::get('/{type}/{id}/corrections/new', [CorrectionController::class, 'form'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->middleware('throttle:correction-form')->name('corrections.form');
+    Route::post('/{type}/{id}/corrections', [CorrectionController::class, 'submit'])->whereIn('type', ['artists', 'releases', 'recordings'])->whereNumber('id')->middleware('throttle:correction-submit')->name('corrections.submit');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
+    Route::prefix('admin/corrections')->middleware('can:catalog.review')->group(function () {
+        Route::get('/', [CorrectionController::class, 'index'])->name('corrections.index');
+        Route::get('/{id}', [CorrectionController::class, 'show'])->whereNumber('id')->name('corrections.show');
+        Route::post('/{id}/decision', [CorrectionController::class, 'decide'])->whereNumber('id')->name('corrections.decide');
+    });
+
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
 
     Route::prefix('admin/catalog')->middleware('can:catalog.view')->group(function () {

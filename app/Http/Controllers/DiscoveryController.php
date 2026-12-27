@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Middleware\CorrectionIntake;
 use App\Services\Catalog\PublicCatalog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -48,13 +49,13 @@ class DiscoveryController extends Controller
         return response()->json($record ?? ['message' => 'Not found.'], $record === null ? 404 : 200, ['Cache-Control' => 'no-store']);
     }
 
-    public function show(PublicCatalog $catalog, string $type, string $id): Response
+    public function show(Request $request, PublicCatalog $catalog, string $type, string $id): Response
     {
         $key = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         abort_if($key === false, 404);
         $record = $catalog->detail($type, $key);
         abort_if($record === null, 404);
 
-        return Inertia::render('discovery/show', ['record' => $record]);
+        return Inertia::render('discovery/show', ['record' => $record, 'correctionEnabled' => CorrectionIntake::enabled(), 'correctionSubmitted' => $request->session()->get('correctionSubmitted') === true]);
     }
 }
