@@ -220,6 +220,37 @@ jobs:
           git diff --exit-code -- tests/Browser/baselines
           exit "$baseline_status"
 
+      - name: Verify isolated synthetic PostgreSQL backup and restore
+        id: synthetic_restore
+        if: ${{ steps.scope.outputs.full == 'true' }}
+        timeout-minutes: 3
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          test "$APP_ENV" = testing
+          test "$DB_HOST" = 127.0.0.1
+          test "$DB_DATABASE" = muzik_test
+          test "$DB_USERNAME" = muzik_ci
+          test -n "$PG_CONTAINER"
+          pg() { docker exec -i "$PG_CONTAINER" "$@"; }
+          umask 077
+          backup="$(mktemp)"
+          trap 'rm -f "$backup"' EXIT
+          start=$SECONDS
+          pg pg_dump -U muzik_ci -d muzik_test -Fc > "$backup"
+          test -s "$backup"
+          pg createdb -U muzik_ci muzik_restore_check
+          pg pg_restore -U muzik_ci -d muzik_restore_check --exit-on-error --single-transaction < "$backup"
+          for table in artists releases recordings catalog_revisions correction_proposals correction_review_events; do
+            source_count="$(pg psql -XAt -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_test -c "SELECT count(*) FROM public.$table")"
+            restored_count="$(pg psql -XAt -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_restore_check -c "SELECT count(*) FROM public.$table")"
+            test "$source_count" = "$restored_count"
+            printf '%s: row count matched (%s)\n' "$table" "$source_count"
+          done
+          test "$(pg psql -XAt -U muzik_ci -d muzik_restore_check -c 'SELECT count(*) FROM public.artists')" -gt 0
+          printf 'Synthetic logical backup and restore: %s seconds, %s bytes\n' "$((SECONDS-start))" "$(wc -c < "$backup")"
+
       - name: Upload listening UI acceptance evidence
         if: ${{ steps.browser.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -287,6 +318,7 @@ jobs:
           REGRESSION: ${{ steps.regression.outcome }}
           CHROMIUM: ${{ steps.chromium.outcome }}
           BROWSER: ${{ steps.browser.outcome }}
+          SYNTHETIC_RESTORE: ${{ steps.synthetic_restore.outcome }}
           COMPOSER_AUDIT: ${{ steps.composer_audit.outcome }}
           NPM_AUDIT: ${{ steps.npm_audit.outcome }}
         run: |
@@ -297,7 +329,7 @@ jobs:
             printf 'Verification scope: %s; Chromium cache hit: %s\n\n' "$SCOPE" "${CHROMIUM_CACHE_HIT:-not applicable}"
             echo '| Step | Outcome |'
             echo '| --- | --- |'
-            for step in CHECKOUT CLASSIFIER_TEST PATCH LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL ENVIRONMENT PHP_FORMAT FRONTEND_STATIC MIGRATE BUILD FRONTEND_TYPES PHP_STATIC REGRESSION CHROMIUM_CACHE CHROMIUM BROWSER COMPOSER_AUDIT NPM_AUDIT; do
+            for step in CHECKOUT CLASSIFIER_TEST PATCH LOCKFILES PHP_SETUP NODE_SETUP COMPOSER_CACHE_DIR COMPOSER_CACHE INSTALL ENVIRONMENT PHP_FORMAT FRONTEND_STATIC MIGRATE BUILD FRONTEND_TYPES PHP_STATIC REGRESSION CHROMIUM_CACHE CHROMIUM BROWSER SYNTHETIC_RESTORE COMPOSER_AUDIT NPM_AUDIT; do
               printf '| %s | %s |\n' "$step" "${!step:-not run}"
             done
             echo
