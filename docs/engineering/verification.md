@@ -52,3 +52,18 @@ CI dependency ordering: run PHP formatting and frontend lint/format first. The l
 Full CI requires successful Composer locked audit and npm audit at moderate severity or higher. Audit failures, including registry or network failures, must be diagnosed rather than ignored. Do not manually fabricate lockfiles or suppress advisories. Use a compatible minimal resolver update in an isolated checkout, review the resulting dependency changes, then verify the committed lockfile with full regression. A clean audit is evidence at the time of the check, not a guarantee of security.
 
 For MVP release review ([HARD-01–06](https://github.com/fusumivietnam/muzik-os/issues/24)), distinguish automated evidence from operational authorization. Existing synthetic concurrent discovery checks and 54 locked visual baselines do not establish production capacity or comprehensive accessibility. Before publication, separately verify approved source rights, legal notices, retention/erasure procedures, trusted proxies, TLS/session settings, production-like resource limits, backup integrity and isolated restore with measured recovery objectives. Until these gates are accepted, keep correction intake disabled outside synthetic testing and do not deploy or ingest real data. Record actual results and outstanding gates in the delivery Issue/PR, not in a parallel status store.
+
+
+## Publication acceptance checklist
+
+The HARD-03 readiness review is not legal approval. The current public route contract in `routes/web.php` has discovery and listening routes and gated corrections, but no dedicated legal notice routes. Fortify registration is disabled. The authenticated profile deletion route in `routes/settings.php` does not demonstrate a complete erasure procedure for catalog history or backups.
+
+| Gate | Evidence required before publication |
+| --- | --- |
+| Legal notices | Owner-approved operator identity, contact and applicable jurisdiction, privacy and terms text, rights/takedown contact and accessible public navigation to those notices. Do not invent operator details or promise compliance. |
+| Source rights | Separate documented approval of each real source and permitted fields, assets, attribution, reuse and revocation handling; no real ingestion under this issue. |
+| Personal data | Inventory of account, correction, session, log and backup data; approved retention periods, access and erasure procedure reconciling immutable audit history, foreign keys and backup retention; verify with synthetic cases before enabling intake. |
+| Operational recovery | Existing PostgreSQL 18 CI logical dump/restore verifies six synthetic table counts in a separate database; no backup artifact is published. Production-like workload, backup encryption/access/retention, integrity and measured RPO/RTO require separately authorized environment and evidence. |
+| Accessibility | Existing responsive tests at 320, 390 and 1440 px, keyboard focus and accessible names, status feedback, light/dark and locked visual regression are partial evidence. Human keyboard, screen-reader, contrast and zoom review against WCAG 2.2 AA target remains required; no certification implied. |
+
+Keep public intake disabled, no real data, no deployment until applicable gates are approved. Implementation review may proceed independently of publication authorization. Record exact-SHA results in the delivery PR.
