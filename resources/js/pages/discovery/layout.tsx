@@ -4,7 +4,9 @@ import AppearanceTabs from '@/components/appearance-tabs';
 import { SelectedRecordingPanel } from './listening-panel';
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
-    const { legalLinks } = usePage<{ legalLinks: { href: string; label: string }[] }>().props;
+    const { legalLinks } = usePage<{
+        legalLinks: { href: string; label: string }[];
+    }>().props;
 
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground">
