@@ -288,38 +288,6 @@ jobs:
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: composer audit --locked --no-interaction
 
-      - name: Resolve bounded Composer security candidate after failed audit
-        id: security_candidate
-        if: ${{ !cancelled() && steps.composer_audit.outcome == 'failure' && github.event_name == 'pull_request' && github.head_ref == 'feature/24-mvp-hardening' }}
-        timeout-minutes: 3
-        run: |
-          set -euo pipefail
-          candidate="$(mktemp -d)"
-          cp composer.json composer.lock "$candidate/"
-          cd "$candidate"
-          composer audit --locked --format=json --no-interaction > audit-before.json || true
-          php -r '$a=json_decode(file_get_contents("audit-before.json"), true, 512, JSON_THROW_ON_ERROR); if (!isset($a["advisories"]) || !is_array($a["advisories"])) exit(2); foreach (array_keys($a["advisories"]) as $p) { if (!preg_match("~^[a-z0-9_.-]+/[a-z0-9_.-]+$~D", $p)) exit(3); echo $p, PHP_EOL; }' > affected.txt
-          mapfile -t affected < affected.txt
-          if (( ${#affected[@]} == 0 )); then
-            echo 'No affected packages reported; investigate audit failure.'
-            exit 1
-          fi
-          composer update "${affected[@]}" --with-all-dependencies --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --no-progress
-          composer validate --no-check-publish --no-interaction
-          composer audit --locked --no-interaction
-          mkdir -p "$GITHUB_WORKSPACE/security-candidate"
-          cp composer.lock "$GITHUB_WORKSPACE/security-candidate/composer.lock"
-          sha256sum composer.lock
-
-      - name: Upload audited Composer candidate
-        if: ${{ !cancelled() && steps.security_candidate.outcome == 'success' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: composer-security-candidate
-          path: security-candidate/composer.lock
-          if-no-files-found: error
-          retention-days: 3
-
       - name: Audit npm dependencies
         id: npm_audit
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
