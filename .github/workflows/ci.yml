@@ -217,6 +217,22 @@ jobs:
             CACHE_PREFIX="muzik-ci-corrections-$width" npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none corrections.spec.mjs --grep "correction workflow $width "
           done
           test "$(find correction-acceptance -type f -name '*.png' | wc -l)" -eq 18
+          # Positive legal fixture exists only in this disposable testing checkout.
+          (
+            set -euo pipefail
+            test "$APP_ENV" = testing
+            test "$GITHUB_ACTIONS" = true
+            test "$DB_HOST" = 127.0.0.1
+            test "$DB_DATABASE" = muzik_test
+            test "$DB_USERNAME" = muzik_ci
+            git diff --exit-code -- config/legal.php
+            original="$(mktemp)"
+            cp config/legal.php "$original"
+            trap 'cp "$original" config/legal.php; rm -f "$original"' EXIT
+            php -r '$notices=[]; foreach (["privacy"=>"Privacy","terms"=>"Terms","rights"=>"Rights"] as $key=>$label) {$notices[$key]=["approved"=>true,"title"=>"SYNTHETIC ".$label,"version"=>"test-1","effectiveDate"=>"2026-01-01","paragraphs"=>["SYNTHETIC browser fixture only. ".str_repeat("Synthetic text ",40)]];} file_put_contents("config/legal.php","<?php\n\nreturn ".var_export(["notices"=>$notices],true).";\n");'
+            CACHE_PREFIX=muzik-ci-legal npx --no-install playwright test --config=playwright.config.mjs --update-snapshots=none legal.spec.mjs
+          )
+          git diff --exit-code -- config/legal.php
           git diff --exit-code -- tests/Browser/baselines
           exit "$baseline_status"
 
