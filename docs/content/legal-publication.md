@@ -1,22 +1,28 @@
 # LEGAL-PUBLICATION — specification and owner decision package
 
-Status: proposed for owner review; preparation authorized in [Issue #26](https://github.com/fusumivietnam/muzik-os/issues/26). Not legal advice, approved notice text, source-rights permission or publication authorization.
+Status: architecture approved; implementation preparation authorized in [Issue #26](https://github.com/fusumivietnam/muzik-os/issues/26). Not legal advice, approved notice text, source-rights permission or publication authorization.
 
 ## Outcome and boundaries
 
 Deliver accessible, truthful legal information for the Music Website without introducing public registration, analytics, embeds, hosted audio, new dependencies, providers or real data. Preserve Starter Native. Existing [business rules](business-rules.md) BR-03/05/06/07, [publication authorization](publication-authorization-schema.md), and [publication acceptance checklist](../engineering/verification.md) remain authoritative. Acceptance and tasks live in Issue #26.
 
-## Proposed public interface (LEG-01/02)
+## Approved public interface (LEG-01/02)
 
-| Route (candidate GET/HEAD) | Purpose | Content requiring approval |
+| Route (GET/HEAD) | Purpose | Content requiring approval |
 | --- | --- | --- |
 | /privacy | Privacy notice | Operator, purposes, categories, recipients, retention, rights, contact and applicable jurisdiction |
 | /terms | Terms of use | Service scope, acceptable use, attribution, external links, limitations and applicable terms |
 | /rights | Rights and takedown information | Attribution, correction distinction, rights contact and review procedure |
 
-Use static versioned content in the existing React/Inertia application rather than a CMS, database or public submission form. Prefer existing public layout and typography, semantic main/heading/navigation, visible keyboard focus, long-text wrapping, responsive layout and existing appearance mode. Proposed compact footer links Privacy, Terms, Rights on all public discovery pages; inspect actual layout and obtain concept approval before editing. No placeholder legal statements or invented contact details in public routes. No changes to accepted baselines without human acceptance. Alternative: one combined legal page reduces navigation but mixes different user intents; separate pages are proposed, not approved.
+Use static versioned content in the existing React/Inertia application rather than a CMS, database or public submission form. Prefer existing public layout and typography, semantic main/heading/navigation, visible keyboard focus, long-text wrapping, responsive layout and existing appearance mode. Approved compact footer links Privacy, Terms, Rights on public discovery pages; display only links to complete approved notices. No placeholder legal statements or invented contact details in public routes. No changes to accepted baselines without human acceptance. Alternative: one combined legal page reduces navigation but mixes different user intents; owner selected separate pages.
 
-Route names and content language to be confirmed. Public read-only pages must not expose account, reviewer or private source data, accept arbitrary HTML or perform outbound fetches. No legal-request intake or data mutation. External contacts only after approval. Unknown routes continue to return 404.
+Route names approved; content language remains to be confirmed. Public read-only pages must not expose account, reviewer or private source data, accept arbitrary HTML or perform outbound fetches. No legal-request intake or data mutation. External contacts only after approval. Unknown routes continue to return 404.
+
+## Implementation contract
+
+The version-controlled `config/legal.php` contains an empty notices map until approved copy is supplied in a reviewed change. `LegalNotices` accepts only the three known keys, strict boolean approval and nonempty title, version, effective-date string and a nonempty list of plain-text paragraphs. It exposes only these four content fields and derives footer links from the same gate. Missing, incomplete or unapproved records return 404. No environment switch or request parameter enables notices. Date semantics and approved actual copy remain owner-review requirements.
+
+The existing CI workflow runs default-hidden regression first, then positive browser tests with explicitly synthetic notices in the disposable testing checkout only, guarded by CI/test database checks and restored on exit. No test content is present in the committed legal config. Existing visual baselines are not updated; positive tests are interaction/layout checks, not human UI acceptance.
 
 ## Personal-data decision inventory (LEG-03)
 
@@ -37,7 +43,7 @@ Public availability is not reuse permission. Use existing source-rights lifecycl
 
 ## Owner decision package
 
-- D1: approve proposed three-route architecture and compact Starter Native footer concept; confirm public language(s), route naming and notice versioning.
+- D1: three-route architecture, static versioned content and compact Starter Native footer approved by owner. Public language(s) and actual notice versions remain to be confirmed.
 - D2: supply approved publishable operator identity, legal/rights contact, applicable jurisdiction and approved privacy/terms/rights text (or authorize separate legal review). Do not put private documents or personal contacts in public GitHub.
 - D3: approve data inventory, purposes, recipients, retention periods, erasure/access request procedure and handling of immutable history and backups based on actual operations.
 - D4: confirm source-specific rights approvals separately; no real source is approved by this spec.
@@ -45,8 +51,8 @@ Public availability is not reuse permission. Use existing source-rights lifecycl
 
 ## Plan and verification (LEG-05)
 
-After exact-main CI is verified and D1/D2 approved: inspect public layout and route/controller conventions; implement minimal static pages, navigation and approved copy, no schema migration; use existing components; add targeted route/guest/no-private-props/404 tests and keyboard/landmark/long-text responsive tests at 320/390/1440 px in existing browser suites. Check public intake remains disabled and registration absent. Preserve strict accepted visual regression; if footer materially changes accepted visuals, obtain explicit human acceptance before baseline change, never reset to hide regressions. Full CI at exact PR head and human review required. Rollback via ordinary reviewed revert; no data migration or destructive rollback.
+Exact-main CI #219 passed and D1 is approved. Implement the fail-closed framework before D2: routes, allowlisted server props, conditional navigation and static notice renderer. D2 gates the addition of actual approved copy. Test guest routes, private-field exclusion and 404 behavior; exercise keyboard/landmark/long-text responsiveness at 320/390/1440 px using isolated synthetic content. Check public intake remains disabled and registration absent. Preserve strict accepted visual regression; if footer materially changes accepted visuals, obtain explicit human acceptance before baseline change, never reset to hide regressions. Full CI at exact PR head and human review required. Rollback via ordinary reviewed revert; no data migration or destructive rollback.
 
 ## Analyze
 
-Main has no dedicated legal routes; existing settings deletion is not a complete privacy erasure procedure. Actual operator, jurisdiction, approved notices, retention and processors unknown. No legal compliance conclusion. Preparation can proceed while main CI review is deferred by owner; application changes remain gated. Public legal copy and material UI approval are blocking decisions, not implementation defaults.
+The pre-feature main has no dedicated legal routes; existing settings deletion is not a complete privacy erasure procedure. Actual operator, jurisdiction, approved notices, retention and processors unknown. No legal compliance conclusion. D1 authorizes the legal framework; D2 and D3 still gate publication. Public legal copy is not an implementation default.
