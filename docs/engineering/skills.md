@@ -7,6 +7,10 @@ Repository-native, manually discovered guidance for ChatGPT Web/GitHub delivery.
 - [Laravel-native implementation](../../.agents/skills/laravel-engineering/SKILL.md)
 - [Evidence-first quality assurance](../../.agents/skills/quality-assurance/SKILL.md)
 
+## Engineering preflight
+
+Before implementation and delivery, apply the canonical [Engineering preflight](verification.md#engineering-preflight) and [quality assurance skill](../../.agents/skills/quality-assurance/SKILL.md). Prepare coherent changes against exact HEAD, prefer atomic commits with verified tree and guarded branch update, run locked deterministic checks only where authorized runtime exists, and use the existing fast-fail CI and diagnostic recovery otherwise. Do not treat source review as execution or add another toolchain. Record repeated failure prevention in the relevant existing skill/protocol rather than a separate registry.
+
 ## ENG-STANDARD gap analysis (pre-change baseline)
 
 | Area | Existing / gap | Resolution |

@@ -1,9 +1,13 @@
-import { Link } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import { SelectedRecordingPanel } from './listening-panel';
 
 export default function PublicLayout({ children }: { children: ReactNode }) {
+    const { legalLinks } = usePage<{
+        legalLinks: { href: string; label: string }[];
+    }>().props;
+
     return (
         <div className="flex min-h-screen flex-col bg-background text-foreground">
             <a
@@ -41,6 +45,22 @@ export default function PublicLayout({ children }: { children: ReactNode }) {
             </main>
             <footer className="border-t px-4 py-6 text-center text-sm text-muted-foreground">
                 Muzik OS
+                {legalLinks.length > 0 && (
+                    <nav
+                        aria-label="Legal information"
+                        className="mt-2 flex flex-wrap justify-center gap-4"
+                    >
+                        {legalLinks.map(({ href, label }) => (
+                            <Link
+                                key={href}
+                                href={href}
+                                className="underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                {label}
+                            </Link>
+                        ))}
+                    </nav>
+                )}
             </footer>
         </div>
     );

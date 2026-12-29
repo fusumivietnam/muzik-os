@@ -9,6 +9,9 @@ for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         await page.emulateMedia({ colorScheme: 'dark' });
         await page.goto('/');
+        await expect(
+            page.getByRole('navigation', { name: 'Legal information' }),
+        ).toHaveCount(0);
         await expect
             .poll(() => page.evaluate(() => localStorage.getItem('appearance')))
             .toBe('system');
