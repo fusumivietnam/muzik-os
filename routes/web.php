@@ -3,11 +3,15 @@
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CorrectionController;
 use App\Http\Controllers\DiscoveryController;
+use App\Http\Controllers\LegalController;
 use App\Http\Middleware\CorrectionIntake;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('throttle:60,1')->group(function () {
     Route::get('/', [DiscoveryController::class, 'home'])->name('home');
+    Route::get('/privacy', [LegalController::class, 'show'])->name('legal.privacy');
+    Route::get('/terms', [LegalController::class, 'show'])->name('legal.terms');
+    Route::get('/rights', [LegalController::class, 'show'])->name('legal.rights');
     Route::get('/search', [DiscoveryController::class, 'search'])->name('discovery.search');
     Route::get('/{type}', [DiscoveryController::class, 'index'])->whereIn('type', ['artists', 'releases', 'recordings'])->name('discovery.index');
     Route::get('/{type}/{id}/listening', [DiscoveryController::class, 'listening'])->whereIn('type', ['recordings', 'releases'])->whereNumber('id')->name('discovery.listening');
