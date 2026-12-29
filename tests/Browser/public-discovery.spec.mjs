@@ -24,7 +24,9 @@ for (const width of [1440, 390, 320]) {
         ).toBeFocused();
         expect(await header.boundingBox()).toEqual(headerBeforeFocus);
         const light = page.getByRole('button', { name: 'Light', exact: true });
-        await light.click();
+        await light.focus();
+        await expect(light).toBeFocused();
+        await page.keyboard.press('Enter');
         expect(runtimeErrors, 'Public page runtime errors').toEqual([]);
         await expect(light).toBeFocused();
         await expect

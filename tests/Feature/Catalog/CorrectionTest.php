@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Catalog;
 
+use App\Http\Middleware\CorrectionIntake;
 use App\Models\Artist;
 use App\Models\CatalogRevision;
 use App\Models\CorrectionProposal;
@@ -83,6 +84,35 @@ class CorrectionTest extends TestCase
         $this->getJson('/artists/'.$unpublished->id.'/corrections/new')->assertNotFound()->assertExactJson(['message' => 'Not found.']);
         $this->getJson('/artists/999999999/corrections/new')->assertNotFound()->assertExactJson(['message' => 'Not found.']);
         $this->assertDatabaseCount('correction_proposals', 0);
+    }
+
+    public function test_synthetic_intake_flag_cannot_enable_production_intake(): void
+    {
+        config(['catalog.synthetic_corrections' => true]);
+        $this->app->detectEnvironment(fn () => 'production');
+
+        $this->assertFalse(CorrectionIntake::enabled());
+    }
+
+    public function test_correction_review_requires_verified_email_and_review_role_for_mutations(): void
+    {
+        [, , $revision] = $this->publishedArtist();
+        $proposal = CorrectionProposal::query()->create([
+            'submitted_revision_id' => $revision->id,
+            'category' => 'other_context',
+            'explanation' => 'Synthetic review context',
+            'submitted_at' => now(),
+        ]);
+        $url = '/admin/corrections/'.$proposal->id;
+        $this->postJson($url.'/decision', [])->assertUnauthorized();
+        foreach (['editor', 'publisher', null] as $role) {
+            $this->actingAs(User::factory()->create(['catalog_role' => $role]));
+            $this->postJson($url.'/decision', [])->assertForbidden();
+        }
+        $this->actingAs(User::factory()->unverified()->create(['catalog_role' => 'reviewer']));
+        $this->getJson($url)->assertForbidden();
+        $this->postJson($url.'/decision', [])->assertForbidden();
+        $this->assertDatabaseCount('correction_review_events', 0);
     }
 
     public function test_submission_and_review_leave_catalog_history_unchanged(): void
