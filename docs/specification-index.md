@@ -16,6 +16,7 @@ Stable feature IDs are navigation keys, not a second backlog or status store. Ca
 | CORRECTIONS | [Approved correction contract and COR-01–08](https://github.com/fusumivietnam/muzik-os/issues/22#issuecomment-7593632611) | [Issue #22](https://github.com/fusumivietnam/muzik-os/issues/22), [PR #23](https://github.com/fusumivietnam/muzik-os/pull/23) |
 | MVP-HARDENING | [Approved hardening scope and HARD-01–06](https://github.com/fusumivietnam/muzik-os/issues/24) | [Issue #24](https://github.com/fusumivietnam/muzik-os/issues/24) |
 | LEGAL-PUBLICATION | [Proposed legal/publication specification](content/legal-publication.md) | [Issue #26](https://github.com/fusumivietnam/muzik-os/issues/26) |
+| OPS-READINESS | [R4 operational readiness specification and runbook](engineering/operational-readiness.md) | [Issue #28](https://github.com/fusumivietnam/muzik-os/issues/28) |
 | ENG-STANDARD | [Project Skills](engineering/skills.md), [verification protocol](engineering/verification.md) | [Issue #17](https://github.com/fusumivietnam/muzik-os/issues/17) |
 | DESIGN | [Approved integrated design direction](content/design.md) | Scope/design approval is recorded in the relevant feature Issue and PR |
 | DELIVERY | [Product-first recovery plan](content/recovery.md) | [R0 Issue #1](https://github.com/fusumivietnam/muzik-os/issues/1) |
