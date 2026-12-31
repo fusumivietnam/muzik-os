@@ -252,18 +252,27 @@ jobs:
           pg() { docker exec -i "$PG_CONTAINER" "$@"; }
           umask 077
           backup="$(mktemp)"
-          trap 'rm -f "$backup"' EXIT
+          trap 'rm -f "$backup" "$backup.sha256"' EXIT
           start=$SECONDS
           pg pg_dump -U muzik_ci -d muzik_test -Fc > "$backup"
           test -s "$backup"
           pg createdb -U muzik_ci muzik_restore_check
           pg pg_restore -U muzik_ci -d muzik_restore_check --exit-on-error --single-transaction < "$backup"
+          sha256sum "$backup" > "$backup.sha256"
+          sha256sum --check --status "$backup.sha256"
           for table in artists releases recordings catalog_revisions correction_proposals correction_review_events; do
             source_count="$(pg psql -XAt -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_test -c "SELECT count(*) FROM public.$table")"
             restored_count="$(pg psql -XAt -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_restore_check -c "SELECT count(*) FROM public.$table")"
             test "$source_count" = "$restored_count"
-            printf '%s: row count matched (%s)\n' "$table" "$source_count"
+            source_digest="$(pg psql -XAt -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_test -c "SELECT to_jsonb(t)::text FROM public.$table t ORDER BY to_jsonb(t)::text COLLATE \"C\"" | sha256sum | cut -d ' ' -f 1)"
+            restored_digest="$(pg psql -XAt -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_restore_check -c "SELECT to_jsonb(t)::text FROM public.$table t ORDER BY to_jsonb(t)::text COLLATE \"C\"" | sha256sum | cut -d ' ' -f 1)"
+            test "$source_digest" = "$restored_digest"
+            printf '%s: row count and content digest matched (%s)\n' "$table" "$source_count"
           done
+          source_schema="$(pg pg_dump -U muzik_ci -d muzik_test --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d ' ' -f 1)"
+          restored_schema="$(pg pg_dump -U muzik_ci -d muzik_restore_check --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d ' ' -f 1)"
+          test "$source_schema" = "$restored_schema"
+          printf 'Synthetic schema digest matched\n'
           test "$(pg psql -XAt -U muzik_ci -d muzik_restore_check -c 'SELECT count(*) FROM public.artists')" -gt 0
           printf 'Synthetic logical backup and restore: %s seconds, %s bytes\n' "$((SECONDS-start))" "$(wc -c < "$backup")"
 
