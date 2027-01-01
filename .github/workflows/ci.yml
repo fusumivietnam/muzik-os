@@ -127,6 +127,32 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+      # Temporary owner-approved Composer resolver diagnostic; remove before acceptance.
+      - name: Resolve minimal Composer security update (diagnostic only)
+        if: ${{ steps.scope.outputs.full == 'true' && github.event_name == 'pull_request' && github.head_ref == 'feature/28-ops-readiness' }}
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          cp composer.json composer.lock "$work/"
+          cd "$work"
+          composer show --locked spomky-labs/cbor-php
+          composer update spomky-labs/cbor-php --minimal-changes --no-install --no-scripts --no-plugins --no-interaction --prefer-dist
+          composer audit --locked --no-interaction
+          mkdir -p "$RUNNER_TEMP/composer-security-candidate"
+          cp composer.lock "$RUNNER_TEMP/composer-security-candidate/"
+          sha256sum composer.lock
+          composer show --locked spomky-labs/cbor-php
+      - name: Upload Composer resolver candidate
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && github.head_ref == 'feature/28-ops-readiness' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: composer-security-candidate
+          path: ${{ runner.temp }}/composer-security-candidate/
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Locate Composer download cache
         id: composer_cache_dir
         if: ${{ steps.scope.outputs.full == 'true' }}
