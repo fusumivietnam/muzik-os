@@ -54,22 +54,68 @@ for (const width of [1440, 390, 320]) {
     });
 }
 
-test('bounded concurrent guest discovery requests', async ({ request }) => {
+test('bounded concurrent guest discovery requests', async ({
+    page,
+    request,
+}) => {
+    await page.goto('/recordings');
+    const detail = await page
+        .getByRole('link', { name: 'SYNTHETIC public recording' })
+        .getAttribute('href');
+    expect(detail).toMatch(/^(?:http:\/\/127\.0\.0\.1:8000)?\/recordings\/\d+$/);
+    const detailPath = new URL(detail, 'http://127.0.0.1:8000').pathname;
     const paths = [
+        '/search?q=SYNTHETIC%20public',
+        '/search?q=SYNTHETIC%20public',
+        '/search?q=SYNTHETIC%20public',
+        '/search?q=SYNTHETIC%20public',
+        detailPath,
+        detailPath,
+        detailPath,
         '/artists',
         '/releases',
-        '/recordings',
-        '/search?q=SYNTHETIC%20public',
+        '/',
     ];
-    const started = Date.now();
-    const responses = await Promise.all(
-        paths.map((path) => request.get(path, { timeout: 15000 })),
-    );
-    for (const response of responses) {
-        expect(response.status()).toBe(200);
-        expect(await response.text()).toContain('SYNTHETIC public');
+
+    // Thirty measured requests, one local guest cohort, no throttle bypass.
+    // CI smoke is intentionally not a VPS throughput or latency acceptance test.
+    for (const concurrency of [1, 5, 10]) {
+        const durations = [];
+        const started = performance.now();
+        for (let offset = 0; offset < paths.length; offset += concurrency) {
+            await Promise.all(
+                paths.slice(offset, offset + concurrency).map(async (path) => {
+                    const before = performance.now();
+                    const response = await request.get(path, {
+                        timeout: 15000,
+                        maxRedirects: 0,
+                    });
+                    expect(response.status()).toBe(200);
+                    if (path !== '/') {
+                        expect(await response.text()).toContain(
+                            'SYNTHETIC public',
+                        );
+                    }
+                    durations.push(performance.now() - before);
+                    await response.dispose();
+                }),
+            );
+        }
+        durations.sort((left, right) => left - right);
+        const percentile = (fraction) =>
+            Math.round(durations[Math.ceil(fraction * durations.length) - 1]);
+        console.log(
+            JSON.stringify({
+                workload: 'synthetic CI smoke',
+                concurrency,
+                requests: durations.length,
+                elapsedMs: Math.round(performance.now() - started),
+                p50Ms: percentile(0.5),
+                p95Ms: percentile(0.95),
+                p99Ms: percentile(0.99),
+            }),
+        );
     }
-    console.log('Concurrent guest smoke elapsed ms:', Date.now() - started);
 });
 
 for (const width of [1440, 390, 320]) {
