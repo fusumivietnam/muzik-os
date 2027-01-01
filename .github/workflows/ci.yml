@@ -269,8 +269,14 @@ jobs:
             test "$source_digest" = "$restored_digest"
             printf '%s: row count and content digest matched (%s)\n' "$table" "$source_count"
           done
-          pg pg_dump -U muzik_ci -d muzik_test --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > "$backup.source-schema"
-          pg pg_dump -U muzik_ci -d muzik_restore_check --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > "$backup.restored-schema"
+          # PostgreSQL deparses some CHECK expressions differently after replay.
+          # Compare both schemas after replaying each into an empty database.
+          pg createdb -U muzik_ci muzik_source_schema_check
+          pg createdb -U muzik_ci muzik_restored_schema_check
+          pg pg_dump -U muzik_ci -d muzik_test --schema-only --no-owner --no-privileges | pg psql -X -q -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_source_schema_check
+          pg pg_dump -U muzik_ci -d muzik_restore_check --schema-only --no-owner --no-privileges | pg psql -X -q -v ON_ERROR_STOP=1 -U muzik_ci -d muzik_restored_schema_check
+          pg pg_dump -U muzik_ci -d muzik_source_schema_check --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > "$backup.source-schema"
+          pg pg_dump -U muzik_ci -d muzik_restored_schema_check --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > "$backup.restored-schema"
           diff -u "$backup.source-schema" "$backup.restored-schema"
           printf 'Synthetic schema digest matched\n'
           test "$(pg psql -XAt -U muzik_ci -d muzik_restore_check -c 'SELECT count(*) FROM public.artists')" -gt 0
