@@ -252,7 +252,7 @@ jobs:
           pg() { docker exec -i "$PG_CONTAINER" "$@"; }
           umask 077
           backup="$(mktemp)"
-          trap 'rm -f "$backup" "$backup.sha256"' EXIT
+          trap 'rm -f "$backup" "$backup.sha256" "$backup.source-schema" "$backup.restored-schema"' EXIT
           start=$SECONDS
           pg pg_dump -U muzik_ci -d muzik_test -Fc > "$backup"
           test -s "$backup"
@@ -269,9 +269,9 @@ jobs:
             test "$source_digest" = "$restored_digest"
             printf '%s: row count and content digest matched (%s)\n' "$table" "$source_count"
           done
-          source_schema="$(pg pg_dump -U muzik_ci -d muzik_test --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d ' ' -f 1)"
-          restored_schema="$(pg pg_dump -U muzik_ci -d muzik_restore_check --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' | sha256sum | cut -d ' ' -f 1)"
-          test "$source_schema" = "$restored_schema"
+          pg pg_dump -U muzik_ci -d muzik_test --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > "$backup.source-schema"
+          pg pg_dump -U muzik_ci -d muzik_restore_check --schema-only --no-owner --no-privileges | sed '/^\\restrict /d; /^\\unrestrict /d' > "$backup.restored-schema"
+          diff -u "$backup.source-schema" "$backup.restored-schema"
           printf 'Synthetic schema digest matched\n'
           test "$(pg psql -XAt -U muzik_ci -d muzik_restore_check -c 'SELECT count(*) FROM public.artists')" -gt 0
           printf 'Synthetic logical backup and restore: %s seconds, %s bytes\n' "$((SECONDS-start))" "$(wc -c < "$backup")"
